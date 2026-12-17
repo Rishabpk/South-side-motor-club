@@ -1,5 +1,5 @@
 // Everything club-specific lives here, so the components stay generic.
-export const API_URL = import.meta.env.VITE_API_URL ?? "";
+export const API_URL = "https://script.google.com/macros/s/AKfycbyPalGSFge81Yr1lYAK_g2lT_YBF6A-tCTth8SEjOtV1WFUlFF4s_4_P66g5P_eNHMFFg/exec";
 export const ADMIN_URL = import.meta.env.VITE_ADMIN_URL ?? "";
 
 // Background video for the hero. Put the file in /public and set its name, e.g. VITE_HERO_VIDEO=hero.mp4. Set it empty to turn the video off.
