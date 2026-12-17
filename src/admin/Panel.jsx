@@ -1,51 +1,30 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Button, Field } from "../components/ui";
 import { adminCall } from "../lib/api";
-import { formValues, safeUrl } from "../lib/format";
+import { safeUrl } from "../lib/format";
 import { compress } from "../lib/image";
+import EventForm from "./EventForm";
 
-const EVENT_FIELDS = [
-  ["title", "Title", true], ["kind", "Type (Drive, Car meet…)"], ["when", "When (e.g. Sun 21 Dec, 6 AM)"],
-  ["where", "Where"], ["price", "Price (0 for free)"], ["url", "More info link (https)"],
-];
-
-function AddEvent({ onUpload, onAdd }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function submit(e) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const file = form.elements.photo.files[0];
-    const { photo, ...values } = formValues(form); // `photo` is the file box, sent separately below
-    setBusy(true);
-    setError("");
-    try {
-      if (file) values.image = await onUpload(await compress(file));
-      if (await onAdd(values)) form.reset();
-    } catch {
-      setError("Couldn’t upload that photo. Try a JPG or PNG, or try again.");
-    }
-    setBusy(false);
-  }
-
-  return (
-    <form onSubmit={submit} className="mb-8 grid gap-4 border border-line bg-card p-4 sm:grid-cols-2">
-      <h3 className="font-display text-xl font-extrabold sm:col-span-2">Publish an event</h3>
-      {EVENT_FIELDS.map(([name, label, required]) => <Field key={name} label={label} name={name} required={required} maxLength="120" />)}
-      <div className="sm:col-span-2"><Field label="Event photo (optional)" name="photo" type="file" accept="image/*" /></div>
-      {error && <p role="alert" className="font-bold text-brand sm:col-span-2">{error}</p>}
-      <Button fill type="submit" disabled={busy} className="sm:col-span-2 sm:justify-self-start">{busy ? "Publishing…" : "Publish event"}</Button>
-    </form>
-  );
-}
-
-function Card({ row, panel, onAct }) {
+function Card({ row, panel, onAct, onSave, onRemove }) {
   const [note, setNote] = useState(row.message || "");
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState("view"); // view | edit | confirm
   const run = async (action) => { setBusy(true); await onAct(row, action.values(note)); setBusy(false); };
+  const remove = async () => { setBusy(true); await onRemove(row); setBusy(false); };
   const image = safeUrl(row.image);
   const state = panel.statusText ? panel.statusText(row) : panel.status.map((k) => `${k.replace("_", " ")}: ${row[k] || "—"}`).join(" · ");
+
+  if (mode === "edit") {
+    return (
+      <div className="border border-line bg-card p-4 md:col-span-2">
+        <h3 className="font-display mb-4 text-xl font-extrabold">Edit event</h3>
+        <EventForm
+          initial={row} submitLabel="Save changes" onCancel={() => setMode("view")}
+          onSubmit={async (values, opts) => { const ok = await onSave(row, values, opts); if (ok) setMode("view"); return ok; }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="border border-line bg-card p-4">
@@ -64,8 +43,19 @@ function Card({ row, panel, onAct }) {
       <p className="mt-3 font-bold">{state}</p>
       {panel.note && <div className="mt-3"><Field label="Message to the applicant" value={note} onChange={(e) => setNote(e.target.value)} maxLength="200" /></div>}
       <div className="mt-3 flex flex-wrap gap-2">
+        {panel.edit && <Button small disabled={busy} onClick={() => setMode("edit")}>Edit</Button>}
         {panel.actions.map((a) => <Button key={a.label} small disabled={busy} onClick={() => run(a)}>{a.label}</Button>)}
+        {panel.remove && <Button small disabled={busy} onClick={() => setMode("confirm")}>Remove</Button>}
       </div>
+      {mode === "confirm" && (
+        <div className="mt-3 border-t border-line pt-3">
+          <p className="font-bold">Remove “{row.title}” for good? This can’t be undone.</p>
+          <div className="mt-2 flex gap-2">
+            <Button small fill disabled={busy} onClick={remove}>Yes, remove</Button>
+            <Button small onClick={() => setMode("view")}>Cancel</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -79,6 +69,7 @@ export default function Panel({ panel, session, onLogout }) {
     try {
       const r = await adminCall({ name: session.name, code: session.code, tab: panel.tab, ...body });
       if (r.error === "auth") { onLogout(); return null; }
+      if (r.error === "changed") { setError("Someone else changed this list. Press Refresh, then try again."); return null; }
       if (r.error) { setError("Something went wrong. Try again."); return null; }
       setError("");
       return r;
@@ -92,21 +83,38 @@ export default function Panel({ panel, session, onLogout }) {
   useEffect(() => { load(); }, [load]);
 
   const act = async (row, values) => { if (await call({ op: "update", row: row._row, values })) load(); };
-  const upload = async (data) => {
-    const r = await call({ op: "uploadImage", data });
+
+  // Photos are shrunk here, then stored in Drive. Upload errors are thrown so the form can show them.
+  const upload = async (file) => {
+    const r = await call({ op: "uploadImage", data: await compress(file) });
     if (!r) throw new Error("upload failed");
     return r.url;
   };
-  const add = async (values) => {
+  const publish = async (values, { file }) => {
+    if (file) values.image = await upload(file);
     if (!(await call({ op: "addEvent", values }))) return false;
     setPublished(true);
     load();
     return true;
   };
+  const save = async (row, values, { file, remove }) => {
+    if (file) values.image = await upload(file);
+    else if (remove) values.image = "";
+    // `expect` makes the sheet refuse the change if the row moved since this list loaded.
+    if (!(await call({ op: "updateEvent", row: row._row, expect: row.title, values }))) return false;
+    load();
+    return true;
+  };
+  const removeEvent = async (row) => { if (await call({ op: "deleteEvent", row: row._row, expect: row.title })) load(); };
 
   return (
     <div>
-      {panel.add && <AddEvent onUpload={upload} onAdd={add} />}
+      {panel.add && (
+        <div className="mb-8 border border-line bg-card p-4">
+          <h3 className="font-display mb-4 text-xl font-extrabold">Publish an event</h3>
+          <EventForm submitLabel="Publish event" onSubmit={publish} />
+        </div>
+      )}
       {published && (
         <p role="status" className="mb-4 font-bold">
           Published. It’s live on the website now.{" "}
@@ -120,7 +128,7 @@ export default function Panel({ panel, session, onLogout }) {
       {error && <p role="alert" className="mb-4 font-bold text-brand">{error}</p>}
       {rows && rows.length === 0 && <p className="text-mute">Nothing here yet.</p>}
       <div className="grid gap-4 md:grid-cols-2">
-        {rows?.map((r) => <Card key={r._row} row={r} panel={panel} onAct={act} />)}
+        {rows?.map((r) => <Card key={r._row} row={r} panel={panel} onAct={act} onSave={save} onRemove={removeEvent} />)}
       </div>
     </div>
   );
