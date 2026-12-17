@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import AdminPage from "./admin/AdminPage";
 import Footer from "./components/Footer";
 import Nav from "./components/Nav";
 import Toast from "./components/Toast";
@@ -9,7 +8,7 @@ import GaragePage from "./pages/GaragePage";
 import Home from "./pages/Home";
 
 // To add a page: create it in src/pages and list it here. Its route is "#/<key>".
-const PAGES = { garage: GaragePage, admin: AdminPage };
+const PAGES = { garage: GaragePage };
 
 export default function App() {
   const route = useRoute();

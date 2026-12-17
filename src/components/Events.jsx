@@ -1,26 +1,52 @@
 import { useState } from "react";
-import { FALLBACK_EVENTS, FEATURES } from "../config";
+import { FEATURES } from "../config";
 import { useApi } from "../hooks/useApi";
 import { useStored } from "../hooks/useStored";
+import { hasApi } from "../lib/api";
 import { formatWhen, inr, safeUrl } from "../lib/format";
 import BookingPanel from "./BookingPanel";
 import { Button, H2, Section } from "./ui";
 
 const toEvents = (rows) =>
-  rows.length
-    ? rows.map((r) => ({
-        title: String(r.title),
-        kind: String(r.kind || ""),
-        when: r.when,
-        where: String(r.where || ""),
-        price: Number(r.price) || 0,
-        url: safeUrl(r.url),
-      }))
-    : null;
+  rows.map((r) => ({
+    title: String(r.title),
+    kind: String(r.kind || ""),
+    when: r.when,
+    where: String(r.where || ""),
+    price: Number(r.price) || 0,
+    url: safeUrl(r.url),
+    image: safeUrl(r.image),
+  }));
+
+function EventCard({ event: e, children }) {
+  return (
+    <article className="flex flex-col overflow-hidden border border-line bg-card">
+      <div className="relative aspect-video bg-line">
+        {e.image ? (
+          <img
+            src={e.image} alt={e.title} loading="lazy" decoding="async" className="h-full w-full object-cover"
+            onError={(ev) => { ev.currentTarget.style.display = "none"; }}
+          />
+        ) : (
+          <div className="display grid h-full place-items-center text-3xl text-mute">SOUTHSIDE</div>
+        )}
+        {e.kind && (
+          <span className="absolute top-3 left-3 rounded-sm bg-brand px-2 py-1 text-xs font-bold text-white uppercase">{e.kind}</span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-2 p-5">
+        <h3 className="font-display text-2xl font-extrabold [font-stretch:110%]">{e.title}</h3>
+        <p className="text-mute">{[formatWhen(e.when), e.where].filter(Boolean).join(" · ")}</p>
+        {children && <div className="mt-auto flex items-center justify-between gap-4 pt-3">{children}</div>}
+      </div>
+    </article>
+  );
+}
 
 export default function Events({ notify }) {
   const ticketing = FEATURES.ticketing;
-  const events = useApi("action=events", FALLBACK_EVENTS, toEvents);
+  // null = still loading. Without a connected sheet there is nothing to load, so the list is empty.
+  const events = useApi("action=events", hasApi ? null : [], toEvents);
   const [picked, setPicked] = useState(null);
   const [tickets, saveTickets] = useStored("ssmc-tix");
 
@@ -29,34 +55,39 @@ export default function Events({ notify }) {
     setPicked(null);
   };
 
-  // Ticketing off: a plain "More info" link when the event has one. Ticketing on: the booking button.
-  const action = (e) => {
-    if (!ticketing) return e.url && <Button as="a" href={e.url} target="_blank" rel="noopener">More info</Button>;
+  // Ticketing off: a "More info" link when the event has one. Ticketing on: price and booking button.
+  const footer = (e) => {
+    if (!ticketing) return e.url ? <Button as="a" small href={e.url} target="_blank" rel="noopener">More info</Button> : null;
     const label = e.price ? "Buy tickets" : "Book a spot";
-    return e.url
-      ? <Button as="a" fill href={e.url} target="_blank" rel="noopener">{label}</Button>
-      : <Button fill onClick={() => setPicked(e)}>{label}</Button>;
+    return (
+      <>
+        <span className="font-display text-xl font-extrabold">{inr(e.price)}</span>
+        {e.url
+          ? <Button as="a" fill small href={e.url} target="_blank" rel="noopener">{label}</Button>
+          : <Button fill small onClick={() => setPicked(e)}>{label}</Button>}
+      </>
+    );
   };
 
   return (
     <Section id="events">
       <H2>{ticketing ? "Book an event" : "Upcoming events"}</H2>
-      <div className="border-t border-line">
-        {events.map((e) => (
-          <div key={e.title + e.when} className="flex flex-col items-start justify-between gap-4 border-b border-line py-5 md:flex-row md:items-center">
-            <div>
-              <strong className="font-display text-2xl font-extrabold [font-stretch:110%]">{e.title}</strong>
-              <span className="mt-1 block text-mute">
-                {[e.kind, formatWhen(e.when), e.where].filter(Boolean).join(" · ")}
-              </span>
-            </div>
-            <div className="flex shrink-0 items-center gap-4">
-              {ticketing && <span className="font-display text-xl font-extrabold">{inr(e.price)}</span>}
-              {action(e)}
-            </div>
-          </div>
-        ))}
-      </div>
+
+      {events === null && (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+          {[0, 1, 2].map((i) => <div key={i} className="aspect-[4/3] bg-line motion-safe:animate-pulse" />)}
+        </div>
+      )}
+
+      {events?.length === 0 && (
+        <p className="border-2 border-dashed border-line p-10 text-center text-xl text-mute">No events scheduled</p>
+      )}
+
+      {events?.length > 0 && (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {events.map((e) => <EventCard key={e.title + e.when} event={e}>{footer(e)}</EventCard>)}
+        </div>
+      )}
 
       {ticketing && picked && (
         <BookingPanel key={picked.title} event={picked} onClose={() => setPicked(null)} onBooked={booked} notify={notify} />

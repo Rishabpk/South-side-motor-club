@@ -1,14 +1,15 @@
 // Southside Motor Club backend. Paste into Extensions > Apps Script in your Google Sheet.
 //
 // Sheet tabs and header rows (row 1, exactly as written):
-//   Events:       title | kind | when | where | price | url | show
+//   Events:       title | kind | when | where | price | url | show | image
 //   Applications: time | id | name | phone | car | area | mods | photos | status | message
 //   Garage:       time | car | owner | color | note | approved
 //   Bookings:     time | code | event | tickets | name | phone | total | paid | checked_in   (only needed if you turn ticketing on)
 //
 // Admin code: Project Settings (gear icon) > Script properties > Add property
 //   Name: ADMIN_CODE     Value: a long code only the admins know (12+ characters)
-// After pasting this file, use Deploy > Manage deployments > Edit > New version.
+// Event photos are saved to a Google Drive folder called "Southside event photos" (created automatically).
+// After pasting this file, use Deploy > Manage deployments > Edit > New version. Google will ask you to allow Drive access once.
 
 var PUBLIC_TABS = { booking: "Bookings", apply: "Applications", ride: "Garage" };
 // Columns an admin is allowed to change, per tab.
@@ -54,9 +55,19 @@ function admin(d) {
   if (d.op === "login") return json({ ok: true });
 
   var ss = SpreadsheetApp.getActive();
+  if (d.op === "uploadImage") {
+    var m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(String(d.data || ""));
+    if (!m || m[2].length > 4000000) return json({ error: "bad image" });
+    var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], "event-" + Date.now() + ".jpg");
+    var file = imageFolder().createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    audit(ss, d, "photo " + file.getId());
+    return json({ ok: true, url: "https://lh3.googleusercontent.com/d/" + file.getId() + "=w1200" });
+  }
+
   if (d.op === "addEvent") {
     var v = d.values || {};
-    ss.getSheetByName("Events").appendRow([clean(v.title), clean(v.kind), clean(v.when), clean(v.where), Number(v.price) || 0, clean(v.url), "yes"]);
+    ss.getSheetByName("Events").appendRow([clean(v.title), clean(v.kind), clean(v.when), clean(v.where), Number(v.price) || 0, clean(v.url), "yes", clean(v.image)]);
     audit(ss, d, "");
     return json({ ok: true });
   }
@@ -91,9 +102,14 @@ function admin(d) {
 }
 
 // Every admin change is logged with the admin's name in a "Log" tab (created automatically).
+function imageFolder() {
+  var found = DriveApp.getFoldersByName("Southside event photos");
+  return found.hasNext() ? found.next() : DriveApp.createFolder("Southside event photos");
+}
+
 function audit(ss, d, what) {
   var log = ss.getSheetByName("Log") || ss.insertSheet("Log");
-  log.appendRow([new Date(), clean(d.name), d.op, what, JSON.stringify(d.values || {})]);
+  log.appendRow([new Date(), clean(d.name), d.op, what, JSON.stringify(d.values || {}).slice(0, 200)]);
 }
 
 // ---------- helpers ----------

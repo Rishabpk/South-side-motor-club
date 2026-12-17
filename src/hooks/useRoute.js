@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-// "#/garage" -> "garage", "#/admin" -> "admin", anything else (including "#events") -> "" (home).
+// "#/garage" -> "garage", anything else (including "#events") -> "" (home).
 const read = () => window.location.hash.match(/^#\/([\w-]*)/)?.[1] ?? "";
 
 export function useRoute() {

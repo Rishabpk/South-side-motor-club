@@ -18,7 +18,8 @@ export const PANELS = [
     ],
   },
   {
-    tab: "Events", label: "Events", status: ["show"], add: true,
+    tab: "Events", label: "Events", status: [], add: true,
+    statusText: (row) => (row.show === "no" ? "Hidden from website" : "Live on website"),
     fields: [["title", "Title"], ["kind", "Type"], ["when", "When"], ["where", "Where"]],
     actions: [
       { label: "Show", values: () => ({ show: "yes" }) },

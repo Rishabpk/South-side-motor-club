@@ -12,7 +12,7 @@ export function useApi(query, fallback, map) {
         const next = Array.isArray(rows) ? map(rows) : null;
         if (live && next) setData(next);
       })
-      .catch(() => {});
+      .catch(() => { if (live) setData((prev) => prev ?? []); }); // on failure, stop "loading"
     return () => { live = false; };
   }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
   return data;
