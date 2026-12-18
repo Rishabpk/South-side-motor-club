@@ -5,6 +5,11 @@ import { safeUrl } from "../lib/format";
 import { compress, toDataUrl } from "../lib/image";
 import EventForm from "./EventForm";
 
+function drivePreviewUrl(url) {
+  const m = /(?:drive\.google\.com\/(?:file\/d\/|uc\?.*id=))([a-zA-Z0-9_-]+)/.exec(url);
+  return m ? "https://google.com" + m[1] + "/preview" : "";
+}
+
 function Card({ row, panel, onAct, onSave, onRemove }) {
   const [note, setNote] = useState(row.message || "");
   const [busy, setBusy] = useState(false);
@@ -13,6 +18,7 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
   const remove = async () => { setBusy(true); await onRemove(row); setBusy(false); };
   const image = safeUrl(row.image);
   const video = safeUrl(row.video);
+  const driveEmbed = video ? drivePreviewUrl(video) : "";
   const state = panel.statusText ? panel.statusText(row) : panel.status.map((k) => `${k.replace("_", " ")}: ${row[k] || "—"}`).join(" · ");
 
   if (mode === "edit") {
@@ -29,9 +35,17 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
 
   return (
     <div className="border border-line bg-card p-4">
-      {video && (
+      {driveEmbed ? (
+        <iframe
+          src={driveEmbed}
+          title={row.title || "Event video"}
+          allow="autoplay"
+          loading="lazy"
+          className="mb-3 aspect-video w-full border-0"
+        />
+      ) : video ? (
         <video src={video} controls className="mb-3 aspect-video w-full object-cover" />
-      )}
+      ) : null}
       {!video && image && (
         <img src={image} alt="" loading="lazy" className="mb-3 aspect-video w-full object-cover" />
       )}
