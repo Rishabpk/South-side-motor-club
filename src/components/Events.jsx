@@ -22,28 +22,46 @@ const toEvents = (rows) =>
 
 function drivePreviewUrl(url) {
   const m = /(?:drive\.google\.com\/(?:file\/d\/|uc\?.*id=))([a-zA-Z0-9_-]+)/.exec(url);
-  return m ? ["https://drive.", "google.com", "/file/d/", m[1], "/preview"].join("") : "";
+  return m ? ["https://drive.", "google.com", "/file/d/", m[1], "/preview?autoplay=1&mute=1"].join("") : "";
 }
 
 function EventCard({ event: e, children }) {
+  const [hovered, setHovered] = useState(false);
   const driveEmbed = e.video ? drivePreviewUrl(e.video) : "";
+  const showVideo = Boolean(e.video) && (hovered || !e.image);
 
   return (
-    <article className="flex flex-col overflow-hidden border border-line bg-card">
-      <div className="relative aspect-video bg-line">
-        {driveEmbed ? (
-          <iframe
-            src={driveEmbed}
-            title={e.title}
-            allow="autoplay"
-            loading="lazy"
-            className="h-full w-full border-0"
-          />
-        ) : e.video ? (
-          <video src={e.video} controls playsInline preload="metadata" className="h-full w-full object-cover" />
+    <article
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="flex flex-col overflow-hidden border border-line bg-card transition-all duration-300 ease-out hover:z-10 hover:-translate-y-1.5 hover:scale-[1.03] hover:shadow-2xl"
+    >
+      <div className="relative aspect-video overflow-hidden bg-line">
+        {showVideo ? (
+          driveEmbed ? (
+            <iframe
+              src={driveEmbed}
+              title={e.title}
+              allow="autoplay; encrypted-media"
+              className="h-full w-full border-0"
+            />
+          ) : (
+            <video
+              src={e.video}
+              autoPlay
+              muted
+              loop
+              playsInline
+              className="h-full w-full object-cover"
+            />
+          )
         ) : e.image ? (
           <img
-            src={e.image} alt={e.title} loading="lazy" decoding="async" className="h-full w-full object-cover"
+            src={e.image}
+            alt={e.title}
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover transition-transform duration-300"
             onError={(ev) => { ev.currentTarget.style.display = "none"; }}
           />
         ) : (
