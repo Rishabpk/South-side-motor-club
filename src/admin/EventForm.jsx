@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Button, Field } from "../components/ui";
 import { formValues, safeUrl } from "../lib/format";
 
+const MAX_VIDEO_MB = 20;
+
 // "2026-12-21" + "06:00" -> "Sun, 21 Dec 2026, 6:00 AM". Always plain text, so Google Sheets can't turn it into a date.
 function compose(date, time) {
   if (!date) return "";
@@ -16,7 +18,7 @@ function compose(date, time) {
 
 const inputClass = "w-full rounded-sm border border-line bg-card px-3 py-2.5";
 
-// onSubmit(values, { file, remove }) resolves true when saved. Used for both publishing and editing.
+// onSubmit(values, { file, remove, video, removeVideo }) resolves true when saved. Used for both publishing and editing.
 export default function EventForm({ initial = {}, submitLabel, onSubmit, onCancel }) {
   const [when, setWhen] = useState(initial.when ?? "");
   const [date, setDate] = useState("");
@@ -26,19 +28,26 @@ export default function EventForm({ initial = {}, submitLabel, onSubmit, onCance
   const [error, setError] = useState("");
   const isEdit = Boolean(initial.title);
   const image = safeUrl(initial.image);
+  const hasVideo = Boolean(safeUrl(initial.video));
   const isDrive = kind === "DRIVE";
 
   async function submit(e) {
     e.preventDefault();
     const form = e.currentTarget;
     const file = form.elements.photo.files[0];
+    const video = form.elements.videoFile.files[0];
     const remove = Boolean(form.elements.removePhoto?.checked);
-    const { photo, removePhoto, ...values } = formValues(form);
+    const removeVideo = Boolean(form.elements.removeVideo?.checked);
+    const { photo, removePhoto, videoFile, removeVideo: _rv, ...values } = formValues(form);
     values.kind = kind;
+    if (video && video.size > MAX_VIDEO_MB * 1024 * 1024) {
+      setError(`That video is over ${MAX_VIDEO_MB} MB. Please use a shorter or smaller clip.`);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
-      if ((await onSubmit(values, { file, remove })) && !isEdit) {
+      if ((await onSubmit(values, { file, remove, video, removeVideo })) && !isEdit) {
         form.reset();
         setWhen("");
         setDate("");
@@ -46,7 +55,7 @@ export default function EventForm({ initial = {}, submitLabel, onSubmit, onCance
         setKind("CAR MEET");
       }
     } catch {
-      setError("Couldn’t upload that photo. Try a JPG or PNG, or try again.");
+      setError("Couldn’t upload that file. Check the format (JPG/PNG, MP4/WebM) or try again.");
     }
     setBusy(false);
   }
@@ -96,8 +105,23 @@ export default function EventForm({ initial = {}, submitLabel, onSubmit, onCance
         <Field label="Description" name="description" rows="3" maxLength="500" defaultValue={initial.description ?? ""} />
       </div>
 
-      <Field label="More info link (https)" name="url" maxLength="300" defaultValue={initial.url ?? ""} />
-      <Field label="Video URL (optional)" name="video" maxLength="300" defaultValue={initial.video ?? ""} />
+      <div className="sm:col-span-2">
+        <Field label="More info link (https)" name="url" maxLength="300" defaultValue={initial.url ?? ""} />
+      </div>
+
+      <div className="sm:col-span-2">
+        {hasVideo && (
+          <label className="mb-3 flex items-center gap-2">
+            <input type="checkbox" name="removeVideo" className="w-auto" /> Remove current video
+          </label>
+        )}
+        <Field
+          label={hasVideo ? "Replace video (optional, max 20 MB)" : "Event video (optional, max 20 MB)"}
+          name="videoFile"
+          type="file"
+          accept="video/mp4,video/webm,video/quicktime"
+        />
+      </div>
 
       <div className="sm:col-span-2">
         {image && (
