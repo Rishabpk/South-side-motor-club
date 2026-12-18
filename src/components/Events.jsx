@@ -36,7 +36,7 @@ function EventCard({ event: e, children }) {
       </div>
       <div className="flex flex-1 flex-col gap-2 p-5">
         <h3 className="font-display text-2xl font-extrabold [font-stretch:110%]">{e.title}</h3>
-        <p className="text-mute">{[formatWhen(e.when), e.where].filter(Boolean).join(" · ")}</p>
+       <p className="text-mute">{[e.where, formatWhen(e.when)].filter(Boolean).join(" · ")}</p>
         {children && <div className="mt-auto flex items-center justify-between gap-4 pt-3">{children}</div>}
       </div>
     </article>
