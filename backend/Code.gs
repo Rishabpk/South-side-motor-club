@@ -61,7 +61,7 @@ function admin(d) {
     return json({ ok: true, url: "https://lh3.googleusercontent.com/d/" + file.getId() + "=w1200" });
   }
 
-  if (d.op === "uploadVideo") {
+    if (d.op === "uploadVideo") {
     var vm = /^data:(video\/(?:mp4|webm|quicktime));base64,(.+)$/.exec(String(d.data || ""));
     if (!vm || vm[2].length > 28000000) return json({ error: "bad video" });
     var ext = vm[1] === "video/webm" ? ".webm" : (vm[1] === "video/quicktime" ? ".mov" : ".mp4");
