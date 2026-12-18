@@ -1,18 +1,14 @@
 // Southside Motor Club backend. Paste into Extensions > Apps Script in your Google Sheet.
 //
 // Sheet tabs and header rows (row 1, exactly as written):
-//   Events:       title | kind | when | where | price | url | show | image
+//   Events:       title | kind | when | where | price | url | show | image | video | description
 //   Applications: time | id | name | phone | car | area | mods | photos | status | message
 //   Garage:       time | car | owner | color | note | approved
-//   Bookings:     time | code | event | tickets | name | phone | total | paid | checked_in   (only needed if you turn ticketing on)
+//   Bookings:     time | code | event | tickets | name | phone | total | paid | checked_in
 //
-// Admin code: Project Settings (gear icon) > Script properties > Add property
-//   Name: ADMIN_CODE     Value: a long code only the admins know (12+ characters)
-// Event photos are saved to a Google Drive folder called "Southside event photos" (created automatically).
-// After pasting this file, use Deploy > Manage deployments > Edit > New version. Google will ask you to allow Drive access once.
+// After pasting this file, use Deploy > Manage deployments > Edit > New version.
 
 var PUBLIC_TABS = { booking: "Bookings", apply: "Applications", ride: "Garage" };
-// Columns an admin is allowed to change, per tab.
 var EDITABLE = { Applications: ["status", "message"], Garage: ["approved"], Events: ["show"], Bookings: ["paid", "checked_in"] };
 
 function doPost(e) {
@@ -49,7 +45,7 @@ function doGet(e) {
 function admin(d) {
   var code = PropertiesService.getScriptProperties().getProperty("ADMIN_CODE");
   if (!code || String(d.code) !== code) {
-    Utilities.sleep(1500); // slows down code guessing
+    Utilities.sleep(1500);
     return json({ error: "auth" });
   }
   if (d.op === "login") return json({ ok: true });
@@ -65,10 +61,59 @@ function admin(d) {
     return json({ ok: true, url: "https://lh3.googleusercontent.com/d/" + file.getId() + "=w1200" });
   }
 
+  if (d.op === "uploadVideo") {
+    var vm = /^data:(video\/(?:mp4|webm|quicktime));base64,(.+)$/.exec(String(d.data || ""));
+    if (!vm || vm[2].length > 28000000) return json({ error: "bad video" });
+    var ext = vm[1] === "video/webm" ? ".webm" : (vm[1] === "video/quicktime" ? ".mov" : ".mp4");
+    var vBlob = Utilities.newBlob(Utilities.base64Decode(vm[2]), vm[1], "event-video-" + Date.now() + ext);
+    var vFile = imageFolder().createFile(vBlob);
+    vFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    audit(ss, d, "video " + vFile.getId());
+    return json({ ok: true, url: "https://google.com" + vFile.getId() });
+  }
+
   if (d.op === "addEvent") {
     var v = d.values || {};
-    ss.getSheetByName("Events").appendRow([clean(v.title), clean(v.kind), clean(v.when), clean(v.where), Number(v.price) || 0, clean(v.url), "yes", clean(v.image)]);
+    ss.getSheetByName("Events").appendRow([
+      clean(v.title),
+      clean(v.kind),
+      clean(v.when),
+      clean(v.where),
+      Number(v.price) || 0,
+      clean(v.url),
+      "yes",
+      clean(v.image),
+      clean(v.video),
+      clean(v.description)
+    ]);
     audit(ss, d, "");
+    return json({ ok: true });
+  }
+
+  if (d.op === "updateEvent") {
+    var evSh = ss.getSheetByName("Events");
+    var evRow = Number(d.row);
+    if (!(evRow >= 2 && evRow <= evSh.getLastRow())) return json({ error: "bad row" });
+    var evHead = evSh.getRange(1, 1, 1, evSh.getLastColumn()).getValues()[0].map(String);
+    var titleCol = evHead.indexOf("title");
+    if (titleCol > -1 && d.expect && String(evSh.getRange(evRow, titleCol + 1).getValue()) !== String(d.expect)) {
+      return json({ error: "changed" });
+    }
+    var uv = d.values || {};
+    Object.keys(uv).forEach(function (k) {
+      var col = evHead.indexOf(k);
+      if (col > -1) evSh.getRange(evRow, col + 1).setValue(k === "price" ? (Number(uv[k]) || 0) : clean(uv[k]));
+    });
+    audit(ss, d, "edit row " + evRow);
+    return json({ ok: true });
+  }
+
+  if (d.op === "deleteEvent") {
+    var delSh = ss.getSheetByName("Events");
+    var delRow = Number(d.row);
+    if (!(delRow >= 2 && delRow <= delSh.getLastRow())) return json({ error: "bad row" });
+    delSh.deleteRow(delRow);
+    audit(ss, d, "delete row " + delRow);
     return json({ ok: true });
   }
 
@@ -101,7 +146,6 @@ function admin(d) {
   return json({ error: "bad op" });
 }
 
-// Every admin change is logged with the admin's name in a "Log" tab (created automatically).
 function imageFolder() {
   var found = DriveApp.getFoldersByName("Southside event photos");
   return found.hasNext() ? found.next() : DriveApp.createFolder("Southside event photos");
@@ -113,9 +157,8 @@ function audit(ss, d, what) {
 }
 
 // ---------- helpers ----------
-// Stops text like =HYPERLINK(...) from running as a formula in your sheet.
 function clean(v) {
-  v = String(v == null ? "" : v).slice(0, 300);
+  v = String(v == null ? "" : v).slice(0, 500);
   return /^[=+\-@]/.test(v) ? "'" + v : v;
 }
 function rows(sh) {
