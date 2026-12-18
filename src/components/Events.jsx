@@ -22,7 +22,7 @@ const toEvents = (rows) =>
 
 function drivePreviewUrl(url) {
   const m = /(?:drive\.google\.com\/(?:file\/d\/|uc\?.*id=))([a-zA-Z0-9_-]+)/.exec(url);
-  return m ? `https://google.com{m[1]}/preview` : "";
+  return m ? ["https://drive.", "google.com", "/file/d/", m[1], "/preview"].join("") : "";
 }
 
 function EventCard({ event: e, children }) {
