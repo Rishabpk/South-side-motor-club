@@ -91,48 +91,38 @@ export default function Panel({ panel, session, onLogout }) {
   const act = async (row, values) => { if (await call({ op: "update", row: row._row, values })) load(); };
 
   const upload = async (file) => {
-    const isVideo = file.type.startsWith("video/");
-
-    if (isVideo) {
-      if (file.size > 15 * 1024 * 1024) {
-        throw new Error("Video must be under 15MB");
-      }
-      const r = await call({
-        op: "uploadVideo",
-        data: await toDataUrl(file),
-        mimeType: file.type,
-        fileName: file.name
-      });
-      if (!r) throw new Error("Video upload failed");
-      return { url: r.url, type: "video" };
-    }
-
     const r = await call({ op: "uploadImage", data: await compress(file) });
-    if (!r) throw new Error("Image upload failed");
-    return { url: r.url, type: "image" };
+    if (!r) throw new Error("upload failed");
+    return r.url;
   };
 
-  const publish = async (values, { file }) => {
-    if (file) {
-      const uploaded = await upload(file);
-      if (uploaded.type === "video") values.video = uploaded.url;
-      else values.image = uploaded.url;
-    }
+  const uploadVideo = async (videoFile) => {
+    const r = await call({
+      op: "uploadVideo",
+      data: await toDataUrl(videoFile),
+      mimeType: videoFile.type,
+      fileName: videoFile.name
+    });
+    if (!r) throw new Error("video upload failed");
+    return r.url;
+  };
+
+  const publish = async (values, { file, video }) => {
+    if (file) values.image = await upload(file);
+    if (video) values.video = await uploadVideo(video);
     if (!(await call({ op: "addEvent", values }))) return false;
     setPublished(true);
     load();
     return true;
   };
 
-  const save = async (row, values, { file, remove }) => {
-    if (file) {
-      const uploaded = await upload(file);
-      if (uploaded.type === "video") values.video = uploaded.url;
-      else values.image = uploaded.url;
-    } else if (remove) {
-      values.image = "";
-      values.video = "";
-    }
+  const save = async (row, values, { file, remove, video, removeVideo }) => {
+    if (file) values.image = await upload(file);
+    else if (remove) values.image = "";
+
+    if (video) values.video = await uploadVideo(video);
+    else if (removeVideo) values.video = "";
+
     if (!(await call({ op: "updateEvent", row: row._row, expect: row.title, values }))) return false;
     load();
     return true;
