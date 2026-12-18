@@ -16,13 +16,32 @@ const toEvents = (rows) =>
     price: Number(r.price) || 0,
     url: safeUrl(r.url),
     image: safeUrl(r.image),
+    video: safeUrl(r.video),
+    description: String(r.description || ""),
   }));
 
+function drivePreviewUrl(url) {
+  const m = /(?:drive\.google\.com\/(?:file\/d\/|uc\?.*id=))([a-zA-Z0-9_-]+)/.exec(url);
+  return m ? `https://google.com{m[1]}/preview` : "";
+}
+
 function EventCard({ event: e, children }) {
+  const driveEmbed = e.video ? drivePreviewUrl(e.video) : "";
+
   return (
     <article className="flex flex-col overflow-hidden border border-line bg-card">
       <div className="relative aspect-video bg-line">
-        {e.image ? (
+        {driveEmbed ? (
+          <iframe
+            src={driveEmbed}
+            title={e.title}
+            allow="autoplay"
+            loading="lazy"
+            className="h-full w-full border-0"
+          />
+        ) : e.video ? (
+          <video src={e.video} controls playsInline preload="metadata" className="h-full w-full object-cover" />
+        ) : e.image ? (
           <img
             src={e.image} alt={e.title} loading="lazy" decoding="async" className="h-full w-full object-cover"
             onError={(ev) => { ev.currentTarget.style.display = "none"; }}
@@ -31,13 +50,14 @@ function EventCard({ event: e, children }) {
           <div className="display grid h-full place-items-center text-3xl text-mute">SOUTHSIDE</div>
         )}
         {e.kind && (
-          <span className="absolute top-3 left-3 rounded-sm bg-brand px-2 py-1 text-xs font-bold text-white uppercase">{e.kind}</span>
+          <span className="pointer-events-none absolute top-3 left-3 rounded-sm bg-brand px-2 py-1 text-xs font-bold text-white uppercase">{e.kind}</span>
         )}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-5">
         <h3 className="font-display text-2xl font-extrabold [font-stretch:110%]">{e.title}</h3>
-       {e.where && <p className="text-mute">{e.where}</p>}
-{e.when && <p className="text-mute">{formatWhen(e.when)}</p>}
+        {e.where && <p className="text-mute">{e.where}</p>}
+        {e.when && <p className="text-mute">{formatWhen(e.when)}</p>}
+        {e.description && <p className="text-sm text-mute">{e.description}</p>}
         {children && <div className="mt-auto flex items-center justify-between gap-4 pt-3">{children}</div>}
       </div>
     </article>
@@ -46,7 +66,6 @@ function EventCard({ event: e, children }) {
 
 export default function Events({ notify }) {
   const ticketing = FEATURES.ticketing;
-  // null = still loading. Without a connected sheet there is nothing to load, so the list is empty.
   const events = useApi("action=events", hasApi ? null : [], toEvents);
   const [picked, setPicked] = useState(null);
   const [tickets, saveTickets] = useStored("ssmc-tix");
@@ -56,7 +75,6 @@ export default function Events({ notify }) {
     setPicked(null);
   };
 
-  // Ticketing off: a "More info" link when the event has one. Ticketing on: price and booking button.
   const footer = (e) => {
     if (!ticketing) return e.url ? <Button as="a" small href={e.url} target="_blank" rel="noopener">More info</Button> : null;
     const label = e.price ? "Buy tickets" : "Book a spot";
