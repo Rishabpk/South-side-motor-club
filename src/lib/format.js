@@ -5,8 +5,8 @@ export const formatWhen = (w) =>
     ? new Date(w).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
     : String(w ?? "");
 
-// Sheet content is untrusted, so only https links and plain hex colours are accepted.
-export const safeUrl = (u) => (/^https:\/\//.test(u) ? String(u) : "");
+// Sheet content is untrusted, so only https links, local /paths, and plain hex colours are accepted.
+export const safeUrl = (u) => (/^(https:\/\/|\/[a-zA-Z0-9_./-]+$)/.test(String(u ?? "")) ? String(u) : "");
 export const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#c9231f");
 
 export function rid(n) {
