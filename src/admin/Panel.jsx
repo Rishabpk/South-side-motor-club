@@ -114,3 +114,164 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
       </div>
     );
   }
+  return (
+    <div className="border border-line bg-card p-4">
+      {panel.tab === "Applications" && appVehicles.length > 0 ? (
+        <div className="mb-3 space-y-3">
+          {appVehicles.map((v, i) => (
+            <div key={i} className="overflow-hidden border border-line bg-bg">
+              {safeUrl(v.image) && (
+                <img src={safeUrl(v.image)} alt={v.car} loading="lazy" className="aspect-video w-full object-cover" />
+              )}
+              <div className="p-2.5 text-sm">
+                <p className="font-bold">{v.car}</p>
+                {v.colorName && <p className="text-mute">Colour: {v.colorName}</p>}
+                {v.mods && <p className="text-mute">{v.mods}</p>}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        image && <img src={image} alt="" loading="lazy" className="mb-3 aspect-video w-full object-cover" />
+      )}
+
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        {panel.fields.filter(([key]) => String(row[key] ?? "") !== "").map(([key, label]) => {
+          const value = String(row[key] ?? "");
+          return (
+            <Fragment key={key}>
+              <dt className="text-mute">{label}</dt>
+              <dd className="break-words">{safeUrl(value) ? <a href={value} target="_blank" rel="noopener" className="underline">Open link</a> : value}</dd>
+            </Fragment>
+          );
+        })}
+      </dl>
+      <p className="mt-3 font-bold">{state}</p>
+      {panel.note && <div className="mt-3"><Field label="Message to the applicant" value={note} onChange={(e) => setNote(e.target.value)} maxLength="200" /></div>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {panel.edit && <Button small disabled={busy} onClick={() => setMode("edit")}>Edit</Button>}
+        {panel.actions.map((a) => <Button key={a.label} small disabled={busy} onClick={() => run(a)}>{a.label}</Button>)}
+        {panel.remove && <Button small disabled={busy} onClick={() => setMode("confirm")}>Delete</Button>}
+      </div>
+      {mode === "confirm" && (
+        <div className="mt-3 border-t border-line pt-3">
+          <p className="font-bold">Delete “{row.title || row.car || row.name}” permanently? This can’t be undone.</p>
+          <div className="mt-2 flex gap-2">
+            <Button small fill disabled={busy} onClick={remove}>Yes, delete</Button>
+            <Button small onClick={() => setMode("view")}>Cancel</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Panel({ panel, session, onLogout }) {
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState("");
+  const [published, setPublished] = useState(false);
+
+  const call = useCallback(async (body) => {
+    try {
+      const r = await adminCall({ name: session.name, code: session.code, tab: panel.tab, ...body });
+      if (r.error === "auth") { onLogout(); return null; }
+      if (r.error === "changed") { setError("Someone else changed this list. Press Refresh, then try again."); return null; }
+      if (r.error) { setError("Something went wrong. Try again."); return null; }
+      setError("");
+      return r;
+    } catch {
+      setError("Couldn’t reach the sheet. Try again.");
+      return null;
+    }
+  }, [panel.tab, session, onLogout]);
+
+  const load = useCallback(async () => { const r = await call({ op: "list" }); if (r) setRows(r.rows); }, [call]);
+  useEffect(() => { load(); }, [load]);
+
+  const act = async (row, payload) => {
+    const body = payload.op
+      ? { op: payload.op, row: row._row, message: payload.message, rides: payload.rides }
+      : { op: "update", row: row._row, values: payload.values };
+    if (await call(body)) load();
+  };
+
+  const upload = async (file, type) => {
+    if (type === "video") {
+      if (file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`That video is over ${MAX_VIDEO_MB} MB. Use a shorter or smaller clip.`);
+      return uploadToCloudinary(file, "video");
+    }
+    let data;
+    try { data = await compress(file); }
+    catch { throw new Error("That photo couldn’t be read. Try a JPG or PNG."); }
+    const r = await call({ op: "uploadMedia", data });
+    if (!r) throw new Error("Couldn’t upload the file. Check your connection and try again.");
+    return r.url;
+  };
+
+  const withMedia = async (values, { file, videoFile, remove, removeVideo }) => {
+    const v = { ...values };
+    if (file) v.image = await upload(file, "image");
+    else if (remove) v.image = "";
+    if (videoFile) v.video = await upload(videoFile, "video");
+    else if (removeVideo) v.video = "";
+    return v;
+  };
+
+  const publish = async (values, opts) => {
+    if (!(await call({ op: "addEvent", values: await withMedia(values, opts) }))) return false;
+    setPublished(true);
+    load();
+    return true;
+  };
+
+  const save = async (row, values, opts) => {
+    if (panel.tab === "Garage") {
+      if (!(await call({ op: "update", row: row._row, values }))) return false;
+      load();
+      return true;
+    }
+    if (!(await call({ op: "updateEvent", row: row._row, expect: row.title, values: await withMedia(values, opts) }))) return false;
+    load();
+    return true;
+  };
+
+  const removeRow = async (row) => {
+    const op = panel.tab === "Events" ? "deleteEvent" : "deleteRow";
+    if (await call({ op, row: row._row, expect: row.title })) load();
+  };
+
+  const groups = rows && (panel.groups
+    ? panel.groups.map(([key, label]) => [label, rows.filter((r) => panel.groupOf(r) === key)]).filter(([, list]) => list.length)
+    : [["", rows]]);
+
+  return (
+    <div>
+      {panel.add && (
+        <div className="mb-8 border border-line bg-card p-4">
+          <h3 className="font-display mb-4 text-xl font-extrabold">Publish an event</h3>
+          <EventForm submitLabel="Publish event" onSubmit={publish} />
+        </div>
+      )}
+      {published && (
+        <p role="status" className="mb-4 font-bold">
+          Published. It’s live on the website now.{" "}
+          <a href="./" target="_blank" rel="noopener" className="underline">View website ↗</a>
+        </p>
+      )}
+      <div className="mb-4 flex items-center justify-between">
+        <span className="text-mute">{rows ? `${rows.length} ${panel.label.toLowerCase()}` : "Loading…"}</span>
+        <Button small onClick={load}>Refresh</Button>
+      </div>
+      {error && <p role="alert" className="mb-4 font-bold text-brand">{error}</p>}
+      {rows && rows.length === 0 && <p className="text-mute">Nothing here yet.</p>}
+      {groups?.map(([label, list]) => (
+        <div key={label} className="mb-8">
+          {label && <h3 className="font-display mb-3 text-xl font-extrabold">{label} <span className="text-mute">({list.length})</span></h3>}
+          <div className="grid gap-4 md:grid-cols-2">
+            {list.map((r) => <Card key={r._row} row={r} panel={panel} onAct={act} onSave={save} onRemove={removeRow} />)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
