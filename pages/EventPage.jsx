@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button, PinIcon, Section } from "../components/ui";
 import { FEATURES } from "../config";
 import { useEvents } from "../hooks/useEvents";
@@ -13,6 +13,7 @@ function MapButton({ link }) {
 export default function EventPage({ param }) {
   const events = useEvents();
   const e = events?.find((x) => x.id === param);
+  const videoRef = useRef(null);
 
   useEffect(() => {
     if (!e) return;
@@ -20,6 +21,13 @@ export default function EventPage({ param }) {
     document.title = `${e.title} – Southside Motor Club`;
     return () => { document.title = before; };
   }, [e]);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !e?.video) return;
+    v.muted = true;
+    v.play().catch(() => {});
+  }, [e?.video]);
 
   if (events === null) {
     return <Section><div aria-busy="true" className="aspect-video max-w-3xl bg-line motion-safe:animate-pulse" /></Section>;
@@ -34,7 +42,12 @@ export default function EventPage({ param }) {
   }
 
   const drive = e.kind === "Drive";
-  const steps = [["Meeting point", e.place], ["Starting point", e.start], ["Ending point", e.end]].filter(([, p]) => p.name || p.link);
+  const routeTitle = [e.start.name, e.end.name].filter(Boolean).join(" → ");
+  const routeLink = e.start.link || e.end.link;
+  const steps = [
+    ["Meeting point", e.place.name, e.place.link],
+    ["Route: Start to Finish", routeTitle, routeLink],
+  ].filter(([, name, link]) => name || link);
 
   return (
     <Section>
@@ -43,7 +56,7 @@ export default function EventPage({ param }) {
         {(e.video || e.image) && (
           <div className="mt-6 aspect-video overflow-hidden bg-line">
             {e.video
-              ? <video src={e.video} poster={e.image || undefined} controls playsInline preload="metadata" className="h-full w-full object-cover" />
+              ? <video ref={videoRef} src={e.video} poster={e.image || undefined} autoPlay muted loop playsInline preload="auto" className="pointer-events-none h-full w-full object-cover" />
               : <img src={e.image} alt={e.title} className="h-full w-full object-cover" />}
           </div>
         )}
@@ -76,12 +89,12 @@ export default function EventPage({ param }) {
           <section className="mt-10">
             <h2 className="font-display mb-6 text-2xl font-extrabold [font-stretch:110%]">The route</h2>
             <ol className="ml-2 border-l-2 border-line">
-              {steps.map(([label, p]) => (
+              {steps.map(([label, name, link]) => (
                 <li key={label} className="relative mb-8 ml-7 last:mb-0">
                   <span className="absolute top-1.5 -left-[2.35rem] h-4 w-4 rounded-full border-2 border-brand bg-bg" aria-hidden="true" />
                   <p className="text-sm tracking-wide text-mute uppercase">{label}</p>
-                  <p className="font-display mb-2 text-xl font-bold">{p.name || label}</p>
-                  <MapButton link={p.link} />
+                  <p className="font-display mb-2 text-xl font-bold">{name || label}</p>
+                  <MapButton link={link} />
                 </li>
               ))}
             </ol>
