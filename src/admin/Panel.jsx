@@ -115,13 +115,14 @@ export default function Panel({ panel, session, onLogout }) {
     return r.url;
   };
   // Adds the uploaded photo/video links to the form values. Left out = the sheet keeps what it already has.
-  const withMedia = async (values, { file, videoFile, remove }) => {
-    const v = { ...values };
-    if (file) v.image = await upload(file, "image");
-    else if (remove) v.image = "";
-    if (videoFile) v.video = await upload(videoFile, "video");
-    return v;
-  };
+const withMedia = async (values, { file, videoFile, remove, removeVideo }) => {
+  const v = { ...values };
+  if (file) v.image = await upload(file, "image");
+  else if (remove) v.image = "";
+  if (videoFile) v.video = await upload(videoFile, "video");
+  else if (removeVideo) v.video = "";
+  return v;
+};
 
   const publish = async (values, opts) => {
     if (!(await call({ op: "addEvent", values: await withMedia(values, opts) }))) return false;
