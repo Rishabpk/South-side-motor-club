@@ -37,3 +37,4 @@ Keep it light: 10 to 20 seconds, 720p, no audio, under about 4 MB.
 - New public page: add a file in `src/pages/` and list it in `src/App.jsx`
 - New admin tab: add an entry in `src/admin/panels.js` and the tab in `backend/Code.gs`
 - Sheet requests: `src/lib/api.js` only
+- 
