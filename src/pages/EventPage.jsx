@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button, PinIcon, Section } from "../components/ui";
 import { FEATURES } from "../config";
 import { useEvents } from "../hooks/useEvents";
@@ -13,6 +13,7 @@ function MapButton({ link }) {
 export default function EventPage({ param }) {
   const events = useEvents();
   const e = events?.find((x) => x.id === param);
+  const videoRef = useRef(null);
 
   useEffect(() => {
     if (!e) return;
@@ -20,6 +21,13 @@ export default function EventPage({ param }) {
     document.title = `${e.title} – Southside Motor Club`;
     return () => { document.title = before; };
   }, [e]);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !e?.video) return;
+    v.muted = true;
+    v.play().catch(() => {});
+  }, [e?.video]);
 
   if (events === null) {
     return <Section><div aria-busy="true" className="aspect-video max-w-3xl bg-line motion-safe:animate-pulse" /></Section>;
@@ -48,7 +56,7 @@ export default function EventPage({ param }) {
         {(e.video || e.image) && (
           <div className="mt-6 aspect-video overflow-hidden bg-line">
             {e.video
-              ? <video src={e.video} poster={e.image || undefined} autoPlay muted loop playsInline preload="auto" className="pointer-events-none h-full w-full object-cover" />
+              ? <video ref={videoRef} src={e.video} poster={e.image || undefined} autoPlay muted loop playsInline preload="auto" className="pointer-events-none h-full w-full object-cover" />
               : <img src={e.image} alt={e.title} className="h-full w-full object-cover" />}
           </div>
         )}
