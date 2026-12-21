@@ -1,4 +1,4 @@
-const LINKS = [["#events", "Events"], ["#/garage", "Garage"]];
+const LINKS = [["#events", "Events"], ["#/garage", "Garage"], ["#/join", "Join Us"]];
 
 export default function Nav() {
   return (
