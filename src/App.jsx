@@ -9,7 +9,6 @@ import GaragePage from "./pages/GaragePage";
 import Home from "./pages/Home";
 import JoinPage from "./pages/JoinPage";
 
-// To add a page: create it in src/pages and list it here. Its route is "#/<key>" (or "#/<key>/<param>").
 const PAGES = { garage: GaragePage, event: EventPage, join: JoinPage };
 
 export default function App() {
@@ -17,7 +16,6 @@ export default function App() {
   const [message, notify] = useToast();
   const Page = PAGES[name] ?? Home;
 
-  // New page: start at the top. Home with a section link (#events): scroll to that section.
   useEffect(() => {
     const id = window.location.hash.slice(1);
     const target = name === "" && id ? document.getElementById(id) : null;
