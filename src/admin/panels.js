@@ -1,22 +1,21 @@
 import { eventType } from "../lib/events";
 
-// One entry per admin tab. To add a tab, add an entry here and a matching tab in the sheet and Code.gs.
-// fields: [sheet column, label]   status: columns shown as state   actions: buttons that write to the sheet
+// One entry per admin tab.
 export const PANELS = [
   {
-    tab: "Applications", label: "Applications", note: true, status: ["status"],
-    fields: [["id", "ID"], ["name", "Name"], ["phone", "Phone"], ["car", "Car"], ["area", "Area"], ["mods", "Mods"], ["photos", "Photos"]],
+    tab: "Applications", label: "Applications", note: true, remove: true, status: ["status"],
+    fields: [["id", "ID"], ["name", "Name"], ["phone", "WhatsApp"], ["car", "Vehicles"], ["mods", "Builds"]],
     actions: [
-      { label: "Approve", values: (note) => ({ status: "approved", message: note }) },
+      { label: "Approve & Add to Garage", op: "approveApplication" },
       { label: "Decline", values: (note) => ({ status: "declined", message: note }) },
     ],
   },
   {
-    tab: "Garage", label: "Garage", status: ["approved"],
-    fields: [["car", "Ride"], ["owner", "Owner"], ["note", "Note"]],
+    tab: "Garage", label: "Garage", edit: true, remove: true, status: ["approved"],
+    fields: [["car", "Vehicle"], ["owner", "Owner"], ["note", "Modifications"]],
     actions: [
-      { label: "Approve", values: () => ({ approved: "yes" }) },
-      { label: "Remove", values: () => ({ approved: "no" }) },
+      { label: "Show in Garage", values: () => ({ approved: "yes" }) },
+      { label: "Hide", values: () => ({ approved: "no" }) },
     ],
   },
   {
