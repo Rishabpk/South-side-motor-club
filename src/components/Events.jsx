@@ -1,100 +1,100 @@
 import { useEffect, useRef, useState } from "react";
 import { FEATURES } from "../config";
-import { useApi } from "../hooks/useApi";
+import { useEvents } from "../hooks/useEvents";
 import { useStored } from "../hooks/useStored";
-import { hasApi } from "../lib/api";
-import { formatWhen, inr, safeUrl } from "../lib/format";
+import { formatWhen, inr } from "../lib/format";
 import BookingPanel from "./BookingPanel";
-import { Button, H2, Section } from "./ui";
+import { Button, H2, PinIcon, Section } from "./ui";
 
-const toEvents = (rows) =>
-  rows.map((r) => ({
-    title: String(r.title),
-    kind: String(r.kind || ""),
-    when: r.when,
-    where: String(r.where || ""),
-    price: Number(r.price) || 0,
-    url: safeUrl(r.url),
-    image: safeUrl(r.image),
-    video: safeUrl(r.video),
-    description: String(r.description || ""),
-  }));
+const motionOk = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function directVideoUrl(url) {
-  const m = /(?:drive\.google\.com\/(?:file\/d\/|uc\?.*id=))([a-zA-Z0-9_-]+)/.exec(url);
-  return m ? ["https://drive.", "google.com", "/uc?export=download&id=", m[1]].join("") : url;
-}
-
-function EventCard({ event: e, children }) {
-  const [active, setActive] = useState(false);
-  const videoRef = useRef(null);
-  const videoSrc = e.video ? directVideoUrl(e.video) : "";
+// Photo first. If there is a video it fades in and plays while the card is "hot" (hovered, focused or, on phones, on screen).
+function Media({ event: e, hot }) {
+  const video = useRef(null);
+  const [broken, setBroken] = useState(false);
+  const clip = e.video && !broken;
 
   useEffect(() => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    if (active) {
-      vid.currentTime = 0;
-      vid.play().catch(() => {});
-    } else {
-      vid.pause();
-    }
-  }, [active]);
+    const v = video.current;
+    if (!v) return;
+    v.muted = true; // browsers only autoplay muted video
+    if (hot) v.play().catch(() => {});
+    else { v.pause(); v.currentTime = 0; }
+  }, [hot]);
+
+  return (
+    <div className="relative aspect-video overflow-hidden bg-line">
+      {e.image && (
+        <img
+          src={e.image} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover"
+          onError={(ev) => { ev.currentTarget.style.display = "none"; }}
+        />
+      )}
+      {!e.image && !clip && <div className="display grid h-full place-items-center text-3xl text-mute">SOUTHSIDE</div>}
+      {clip && (
+        <video
+          ref={video} src={`${e.video}#t=0.1`} muted loop playsInline preload="metadata" aria-hidden="true"
+          onError={() => setBroken(true)}
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${hot || !e.image ? "opacity-100" : "opacity-0"}`}
+        />
+      )}
+      <span className="absolute top-3 left-3 rounded-sm bg-brand px-2 py-1 text-xs font-bold text-white uppercase">{e.kind}</span>
+    </div>
+  );
+}
+
+function EventCard({ event: e, ticketing, onBook }) {
+  const [hot, setHot] = useState(false);
+  const heldAt = useRef(0); // when a finger went down, so a long press isn't mistaken for a tap
+  const warm = (on) => setHot(on && motionOk());
+
+  // Mouse: the card is "hot" while the pointer is over it. Finger: while it is held down on the card.
+  const touch = (ev) => ev.pointerType === "touch";
+  const press = (ev) => { if (touch(ev)) { heldAt.current = Date.now(); warm(true); } };
+  const release = (ev) => {
+    if (!touch(ev)) return;
+    warm(false);
+    setTimeout(() => { heldAt.current = 0; }, 400); // the click (if any) arrives before this
+  };
+
+  const drive = e.kind === "Drive";
+  const place = drive ? (e.place.name && `Meet at ${e.place.name}`) : e.place.name;
+  const route = drive ? [e.start.name, e.end.name].filter(Boolean).join(" → ") : "";
+  const label = e.price ? "Buy tickets" : "Book a spot";
 
   return (
     <article
-      onMouseEnter={() => setActive(true)}
-      onMouseLeave={() => setActive(false)}
-      onTouchStart={() => setActive(true)}
-      onTouchEnd={() => setActive(false)}
-      onTouchCancel={() => setActive(false)}
-      onContextMenu={(ev) => { if (videoSrc) ev.preventDefault(); }}
-      className={`flex select-none flex-col overflow-hidden border border-line bg-card transition-all duration-300 ease-out ${
-        active ? "z-10 -translate-y-1.5 scale-[1.03] shadow-2xl" : ""
-      }`}
+      data-hot={hot}
+      onPointerEnter={(ev) => { if (!touch(ev)) warm(true); }}
+      onPointerLeave={(ev) => { if (!touch(ev)) warm(false); }}
+      onPointerDown={press} onPointerUp={release} onPointerCancel={release}
+      onFocus={(ev) => { if (ev.target.matches(":focus-visible")) warm(true); }} onBlur={() => warm(false)}
+      // Holding a card to watch its video must not open the details page when the finger lifts.
+      onClickCapture={(ev) => { if (heldAt.current && Date.now() - heldAt.current > 350) { ev.preventDefault(); ev.stopPropagation(); } }}
+      onContextMenu={(ev) => { if (heldAt.current) ev.preventDefault(); }}
+      className="relative flex flex-col overflow-hidden border border-line bg-card transition duration-300 [-webkit-touch-callout:none] [@media(hover:none)]:select-none motion-safe:data-[hot=true]:z-10 motion-safe:data-[hot=true]:scale-[1.04] motion-safe:data-[hot=true]:shadow-2xl"
     >
-      <div className="relative aspect-video overflow-hidden bg-line">
-        {e.image ? (
-          <img
-            src={e.image}
-            alt={e.title}
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            className="h-full w-full object-cover"
-            onError={(ev) => { ev.currentTarget.style.display = "none"; }}
-          />
-        ) : (
-          <div className="display grid h-full place-items-center text-3xl text-mute">SOUTHSIDE</div>
-        )}
-
-        {videoSrc && (
-          <video
-            ref={videoRef}
-            src={videoSrc}
-            muted
-            loop
-            playsInline
-            preload="auto"
-            className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${
-              active || !e.image ? "opacity-100" : "opacity-0"
-            }`}
-          />
-        )}
-
-        {e.kind && (
-          <span className="pointer-events-none absolute top-3 left-3 rounded-sm bg-brand px-2 py-1 text-xs font-bold text-white uppercase">
-            {e.kind}
-          </span>
-        )}
-      </div>
-
-      <div className="flex flex-1 flex-col gap-2 p-5">
-        <h3 className="font-display text-2xl font-extrabold [font-stretch:110%]">{e.title}</h3>
-        {e.where && <p className="text-mute">{e.where}</p>}
-        {e.when && <p className="text-mute">{formatWhen(e.when)}</p>}
-        {e.description && <p className="text-sm text-mute">{e.description}</p>}
-        {children && <div className="mt-auto flex items-center justify-between gap-4 pt-3">{children}</div>}
+      <Media event={e} hot={hot} />
+      <div className="flex flex-1 flex-col gap-1.5 p-5">
+        <h3 className="font-display text-2xl font-extrabold [font-stretch:110%]">
+          {/* The title link covers the whole card, so the card itself opens the details page. */}
+          <a href={`#/event/${e.id}`} className="after:absolute after:inset-0">{e.title}</a>
+        </h3>
+        {place && <p className="flex items-start gap-1.5 font-medium"><PinIcon />{place}</p>}
+        <p className="text-mute">
+          {formatWhen(e.when)}
+          {e.area && <span className="font-bold text-fg"> · {e.area}</span>}
+        </p>
+        {route && <p className="text-sm text-mute">{route}</p>}
+        <div className="relative z-10 mt-auto flex items-center justify-between gap-4 pt-3">
+          <Button as="a" small href={`#/event/${e.id}`}>More info</Button>
+          {ticketing && (
+            <span className="flex items-center gap-3">
+              <span className="font-display text-xl font-extrabold">{inr(e.price)}</span>
+              <Button fill small onClick={() => onBook(e)}>{label}</Button>
+            </span>
+          )}
+        </div>
       </div>
     </article>
   );
@@ -102,26 +102,13 @@ function EventCard({ event: e, children }) {
 
 export default function Events({ notify }) {
   const ticketing = FEATURES.ticketing;
-  const events = useApi("action=events", hasApi ? null : [], toEvents);
+  const events = useEvents(); // null = still loading
   const [picked, setPicked] = useState(null);
   const [tickets, saveTickets] = useStored("ssmc-tix");
 
   const booked = (ticket) => {
     saveTickets([ticket, ...tickets].slice(0, 10));
     setPicked(null);
-  };
-
-  const footer = (e) => {
-    if (!ticketing) return e.url ? <Button as="a" small href={e.url} target="_blank" rel="noopener">More info</Button> : null;
-    const label = e.price ? "Buy tickets" : "Book a spot";
-    return (
-      <>
-        <span className="font-display text-xl font-extrabold">{inr(e.price)}</span>
-        {e.url
-          ? <Button as="a" fill small href={e.url} target="_blank" rel="noopener">{label}</Button>
-          : <Button fill small onClick={() => setPicked(e)}>{label}</Button>}
-      </>
-    );
   };
 
   return (
@@ -140,7 +127,7 @@ export default function Events({ notify }) {
 
       {events?.length > 0 && (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {events.map((e) => <EventCard key={e.title + e.when} event={e}>{footer(e)}</EventCard>)}
+          {events.map((e) => <EventCard key={e.id || e.title + e.when} event={e} ticketing={ticketing} onBook={setPicked} />)}
         </div>
       )}
 
