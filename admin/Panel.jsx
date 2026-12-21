@@ -13,10 +13,8 @@ async function uploadVideoToCloudinary(file) {
   body.append("file", file);
   body.append("upload_preset", CLOUDINARY_PRESET);
 
-    const res = await fetch(`https://cloudinary.com{CLOUDINARY_CLOUD}/video/upload`, {
-    method: "POST",
-    body,
-  });
+  const endpoint = "https://cloudinary.com" + CLOUDINARY_CLOUD + "/video/upload";
+  const res = await fetch(endpoint, { method: "POST", body });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.secure_url) {
     throw new Error(data.error?.message || "Couldn’t upload the video. Check your Cloudinary preset and try again.");
