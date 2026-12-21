@@ -88,9 +88,10 @@ export default function EventForm({ initial = {}, submitLabel, onSubmit, onCance
           </Wide>
         </>
       ) : (
-        <Field label="Area (e.g. ECR, OMR)" name="area" maxLength="60" defaultValue={d("area")} />
+        <Wide>
+          <Field label="Area (e.g. ECR, OMR)" name="area" maxLength="60" defaultValue={d("area")} />
+        </Wide>
       )}
-      <Field label="Price (0 for free)" name="price" inputMode="numeric" maxLength="8" defaultValue={d("price")} />
 
       <Wide>
         <Field label={`What is this ${drive ? "drive" : "meet"} about?`} name="description" rows="4" maxLength="1500" defaultValue={d("description")} />
