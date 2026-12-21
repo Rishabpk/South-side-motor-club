@@ -34,7 +34,12 @@ export default function EventPage({ param }) {
   }
 
   const drive = e.kind === "Drive";
-  const steps = [["Meeting point", e.place], ["Starting point", e.start], ["Ending point", e.end]].filter(([, p]) => p.name || p.link);
+  const routeTitle = [e.start.name, e.end.name].filter(Boolean).join(" → ");
+  const routeLink = e.start.link || e.end.link;
+  const steps = [
+    ["Meeting point", e.place.name, e.place.link],
+    ["Route: Start to Finish", routeTitle, routeLink],
+  ].filter(([, name, link]) => name || link);
 
   return (
     <Section>
@@ -76,12 +81,12 @@ export default function EventPage({ param }) {
           <section className="mt-10">
             <h2 className="font-display mb-6 text-2xl font-extrabold [font-stretch:110%]">The route</h2>
             <ol className="ml-2 border-l-2 border-line">
-              {steps.map(([label, p]) => (
+              {steps.map(([label, name, link]) => (
                 <li key={label} className="relative mb-8 ml-7 last:mb-0">
                   <span className="absolute top-1.5 -left-[2.35rem] h-4 w-4 rounded-full border-2 border-brand bg-bg" aria-hidden="true" />
                   <p className="text-sm tracking-wide text-mute uppercase">{label}</p>
-                  <p className="font-display mb-2 text-xl font-bold">{p.name || label}</p>
-                  <MapButton link={p.link} />
+                  <p className="font-display mb-2 text-xl font-bold">{name || label}</p>
+                  <MapButton link={link} />
                 </li>
               ))}
             </ol>
