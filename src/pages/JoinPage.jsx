@@ -218,7 +218,17 @@ export default function JoinPage({ notify }) {
               {lookupBusy ? "Checking…" : "Load my profile"}
             </Button>
           </div>
-          {lookupMsg && <p role="status" className="mt-3 text-sm font-semibold text-brand">{lookupMsg}</p>}
+{lookupMsg && (
+  <p
+    role="status"
+    className={`mt-3 text-sm font-semibold ${
+      /status:\s*approved/i.test(lookupMsg) ? "text-emerald-400" : "text-brand"
+    }`}
+  >
+    {lookupMsg}
+  </p>
+)}
+
         </form>
 
         <form onSubmit={submit} className="space-y-8">
