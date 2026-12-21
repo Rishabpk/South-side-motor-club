@@ -13,7 +13,7 @@ async function uploadVideoToCloudinary(file) {
   body.append("file", file);
   body.append("upload_preset", CLOUDINARY_PRESET);
 
-  const res = await fetch(`https://cloudinary.com{CLOUDINARY_CLOUD}/video/upload`, {
+   const res = await fetch(`https://cloudinary.com{CLOUDINARY_CLOUD}/video/upload`, {
     method: "POST",
     body,
   });
