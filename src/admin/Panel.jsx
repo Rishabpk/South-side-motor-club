@@ -5,7 +5,7 @@ import { safeUrl } from "../lib/format";
 import { MAX_VIDEO_MB, compress } from "../lib/image";
 import EventForm from "./EventForm";
 
-const CLOUDINARY_CLOUD = "xlzrvwk1"";
+const CLOUDINARY_CLOUD = "xlzrvwk1";
 const CLOUDINARY_PRESET = "southside_videos";
 
 async function uploadVideoToCloudinary(file) {
