@@ -6,8 +6,8 @@ export const ADMIN_URL = import.meta.env.VITE_ADMIN_URL ?? "";
 export const HERO_VIDEO = import.meta.env.VITE_HERO_VIDEO ?? "hero.mp4";
 export const INSTAGRAM = "https://www.instagram.com/southsidemotorclub";
 
-// Optional features. Ticketing is off until you set VITE_TICKETING=true in .env.
-export const FEATURES = { ticketing: import.meta.env.VITE_TICKETING === "true" };
+// Optional features.
+export const FEATURES = { ticketing: false };
 
 export const ABOUT = [
   { title: "Drives and cruises", text: "Wake up early, meet at the starting point and roll out together. Sunrise runs, long cruises and the odd surprise route." },
