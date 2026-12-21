@@ -2,8 +2,27 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { Button, Field } from "../components/ui";
 import { adminCall } from "../lib/api";
 import { safeUrl } from "../lib/format";
-import { MAX_VIDEO_MB, compress, readDataUrl } from "../lib/image";
+import { MAX_VIDEO_MB, compress } from "../lib/image";
 import EventForm from "./EventForm";
+
+const CLOUDINARY_CLOUD = "xlzrvwk1";
+const CLOUDINARY_PRESET = "southside_videos";
+
+async function uploadVideoToCloudinary(file) {
+  const body = new FormData();
+  body.append("file", file);
+  body.append("upload_preset", CLOUDINARY_PRESET);
+
+  const res = await fetch(`https://cloudinary.com{CLOUDINARY_CLOUD}/video/upload`, {
+    method: "POST",
+    body,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.secure_url) {
+    throw new Error(data.error?.message || "Couldn’t upload the video. Check your Cloudinary preset and try again.");
+  }
+  return data.secure_url;
+}
 
 function Card({ row, panel, onAct, onSave, onRemove }) {
   const [note, setNote] = useState(row.message || "");
@@ -84,13 +103,15 @@ export default function Panel({ panel, session, onLogout }) {
 
   const act = async (row, values) => { if (await call({ op: "update", row: row._row, values })) load(); };
 
-  // Photos are shrunk here. Videos go up as they are (short clips only). Both are stored in Drive.
-  // Errors are thrown with a readable message, which the form shows.
+  // Photos are shrunk and stored via Apps Script. Videos go directly to Cloudinary for smooth streaming.
   const upload = async (file, type) => {
-    if (type === "video" && file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`That video is over ${MAX_VIDEO_MB} MB. Use a shorter or smaller clip.`);
+    if (type === "video") {
+      if (file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`That video is over ${MAX_VIDEO_MB} MB. Use a shorter or smaller clip.`);
+      return uploadVideoToCloudinary(file);
+    }
     let data;
-    try { data = type === "video" ? await readDataUrl(file) : await compress(file); }
-    catch { throw new Error(type === "video" ? "That video couldn’t be read. Try an MP4 file." : "That photo couldn’t be read. Try a JPG or PNG."); }
+    try { data = await compress(file); }
+    catch { throw new Error("That photo couldn’t be read. Try a JPG or PNG."); }
     const r = await call({ op: "uploadMedia", data });
     if (!r) throw new Error("Couldn’t upload the file. Check your connection and try again.");
     return r.url;
