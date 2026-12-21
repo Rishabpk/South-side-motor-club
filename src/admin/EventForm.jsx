@@ -22,8 +22,7 @@ function compose(date, time) {
 
 const Wide = ({ children }) => <div className="sm:col-span-2">{children}</div>;
 
-// onSubmit(values, { file, videoFile, remove }) resolves true when saved. Used for publishing and editing.
-// The Type menu swaps the fields in place: a Meet has a venue and area, a Drive has a meeting point and a route.
+// onSubmit(values, { file, videoFile, remove, removeVideo }) resolves true when saved. Used for publishing and editing.
 export default function EventForm({ initial = {}, submitLabel, onSubmit, onCancel }) {
   const [kind, setKind] = useState(eventType(initial.kind));
   const [when, setWhen] = useState(initial.when ?? "");
@@ -34,6 +33,7 @@ export default function EventForm({ initial = {}, submitLabel, onSubmit, onCance
   const isEdit = Boolean(initial.title);
   const drive = kind === "Drive";
   const image = safeUrl(initial.image);
+  const video = safeUrl(initial.video);
   const d = (key) => initial[key] ?? "";
 
   async function submit(e) {
@@ -42,12 +42,13 @@ export default function EventForm({ initial = {}, submitLabel, onSubmit, onCance
     const file = form.elements.photo.files[0];
     const videoFile = form.elements.videoFile.files[0];
     const remove = Boolean(form.elements.removePhoto?.checked);
+    const removeVideo = Boolean(form.elements.removeVideo?.checked);
     // File boxes are handled separately, so they are dropped from the text values.
-    const { photo, videoFile: _v, removePhoto, ...values } = formValues(form);
+    const { photo, videoFile: _v, removePhoto, removeVideo: _rv, ...values } = formValues(form);
     setBusy(true);
     setError("");
     try {
-      if ((await onSubmit(values, { file, videoFile, remove })) && !isEdit) {
+      if ((await onSubmit(values, { file, videoFile, remove, removeVideo })) && !isEdit) {
         form.reset();
         setWhen(""); setDate(""); setTime("");
       }
@@ -107,11 +108,14 @@ export default function EventForm({ initial = {}, submitLabel, onSubmit, onCance
         <Field label={image ? "Replace photo (optional)" : "Photo (optional)"} name="photo" type="file" accept="image/*" />
       </Wide>
       <Wide>
-        <Field label={`Video, short clip up to ${MAX_VIDEO_MB} MB (optional)`} name="videoFile" type="file" accept="video/mp4,video/webm" />
+        {video && (
+          <div className="mb-3 flex items-center gap-3">
+            <video src={video} muted playsInline preload="metadata" className="h-16 w-28 bg-line object-cover" />
+            <label className="flex items-center gap-2"><input type="checkbox" name="removeVideo" className="w-auto" /> Remove current video</label>
+          </div>
+        )}
+        <Field label={`${video ? "Replace video" : "Video"}, short clip up to ${MAX_VIDEO_MB} MB (optional)`} name="videoFile" type="file" accept="video/mp4,video/webm" />
         <p className="mt-1 text-sm text-mute">It plays when someone hovers over the {drive ? "drive" : "event"}, and the photo shows the rest of the time.</p>
-      </Wide>
-      <Wide>
-        <Field label="Or paste a video link (https). Clear this box to remove the video." name="video" maxLength="800" defaultValue={d("video")} />
       </Wide>
 
       {error && <p role="alert" className="font-bold text-brand sm:col-span-2">{error}</p>}
