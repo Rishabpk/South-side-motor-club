@@ -48,7 +48,7 @@ export default function EventPage({ param }) {
         {(e.video || e.image) && (
           <div className="mt-6 aspect-video overflow-hidden bg-line">
             {e.video
-              ? <video src={e.video} poster={e.image || undefined} controls playsInline preload="metadata" className="h-full w-full object-cover" />
+              ? <video src={e.video} poster={e.image || undefined} autoPlay muted loop playsInline preload="auto" className="pointer-events-none h-full w-full object-cover" />
               : <img src={e.image} alt={e.title} className="h-full w-full object-cover" />}
           </div>
         )}
