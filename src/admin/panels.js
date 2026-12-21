@@ -1,3 +1,5 @@
+import { eventType } from "../lib/events";
+
 // One entry per admin tab. To add a tab, add an entry here and a matching tab in the sheet and Code.gs.
 // fields: [sheet column, label]   status: columns shown as state   actions: buttons that write to the sheet
 export const PANELS = [
@@ -20,7 +22,8 @@ export const PANELS = [
   {
     tab: "Events", label: "Events", status: [], add: true, edit: true, remove: true,
     statusText: (row) => (row.show === "no" ? "Hidden from website" : "Live on website"),
-    fields: [["title", "Title"], ["kind", "Type"], ["when", "When"], ["where", "Where"]],
+    fields: [["kind", "Type"], ["title", "Title"], ["when", "When"], ["where", "Place"], ["area", "Area"], ["start_name", "Start"], ["end_name", "End"]],
+    groups: [["Meet", "Meets"], ["Drive", "Drives"]], groupOf: (row) => eventType(row.kind),
     actions: [
       { label: "Show", values: () => ({ show: "yes" }) },
       { label: "Hide", values: () => ({ show: "no" }) },

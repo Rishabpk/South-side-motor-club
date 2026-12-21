@@ -1,147 +1,113 @@
 import { useState } from "react";
-import { Button, Field } from "../components/ui";
+import { Button, Field, Select } from "../components/ui";
+import { eventType } from "../lib/events";
 import { formValues, safeUrl } from "../lib/format";
+import { MAX_VIDEO_MB } from "../lib/image";
 
-const MAX_VIDEO_MB = 20;
-
-// "2026-12-21" + "06:00" -> "Sun, 21 Dec 2026, 6:00 AM". Always plain text, so Google Sheets can't turn it into a date.
+// "2026-12-21" + "06:00" -> "Mon, 21 Dec 2026, 6:00 AM". Always plain text, so Google Sheets can't turn it into a date value.
 function compose(date, time) {
   if (!date) return "";
   const [y, m, d] = date.split("-").map(Number);
-  let out = new Date(y, m - 1, d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })
+      .formatToParts(new Date(y, m - 1, d)).map((x) => [x.type, x.value])
+  );
+  let out = `${p.weekday}, ${p.day} ${p.month} ${p.year}`;
   if (time) {
     const [h, min] = time.split(":").map(Number);
-    out += ", " + new Date(2000, 0, 1, h, min).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase();
+    out += `, ${h % 12 || 12}:${String(min).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
   }
   return out;
 }
 
-const inputClass = "w-full rounded-sm border border-line bg-card px-3 py-2.5";
+const Wide = ({ children }) => <div className="sm:col-span-2">{children}</div>;
 
-// onSubmit(values, { file, remove, video, removeVideo }) resolves true when saved. Used for both publishing and editing.
+// onSubmit(values, { file, videoFile, remove }) resolves true when saved. Used for publishing and editing.
+// The Type menu swaps the fields in place: a Meet has a venue and area, a Drive has a meeting point and a route.
 export default function EventForm({ initial = {}, submitLabel, onSubmit, onCancel }) {
+  const [kind, setKind] = useState(eventType(initial.kind));
   const [when, setWhen] = useState(initial.when ?? "");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
-  const [kind, setKind] = useState(initial.kind || "CAR MEET");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const isEdit = Boolean(initial.title);
+  const drive = kind === "Drive";
   const image = safeUrl(initial.image);
-  const hasVideo = Boolean(safeUrl(initial.video));
-  const isDrive = kind === "DRIVE";
+  const d = (key) => initial[key] ?? "";
 
   async function submit(e) {
     e.preventDefault();
     const form = e.currentTarget;
     const file = form.elements.photo.files[0];
-    const video = form.elements.videoFile.files[0];
+    const videoFile = form.elements.videoFile.files[0];
     const remove = Boolean(form.elements.removePhoto?.checked);
-    const removeVideo = Boolean(form.elements.removeVideo?.checked);
-    const { photo, removePhoto, videoFile, removeVideo: _rv, ...values } = formValues(form);
-    values.kind = kind;
-    if (video && video.size > MAX_VIDEO_MB * 1024 * 1024) {
-      setError(`That video is over ${MAX_VIDEO_MB} MB. Please use a shorter or smaller clip.`);
-      return;
-    }
+    // File boxes are handled separately, so they are dropped from the text values.
+    const { photo, videoFile: _v, removePhoto, ...values } = formValues(form);
     setBusy(true);
     setError("");
     try {
-      if ((await onSubmit(values, { file, remove, video, removeVideo })) && !isEdit) {
+      if ((await onSubmit(values, { file, videoFile, remove })) && !isEdit) {
         form.reset();
-        setWhen("");
-        setDate("");
-        setTime("");
-        setKind("CAR MEET");
+        setWhen(""); setDate(""); setTime("");
       }
-    } catch {
-      setError("Couldn’t upload that file. Check the format (JPG/PNG, MP4/WebM) or try again.");
+    } catch (err) {
+      setError(err?.message || "Couldn’t save. Try again.");
     }
     setBusy(false);
   }
 
   return (
     <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-      <Field label="Title" name="title" required maxLength="120" defaultValue={initial.title ?? ""} />
-
-      <label className="grid gap-1 font-medium">
-        Type
-        <select
-          name="kind"
-          value={kind}
-          onChange={(e) => setKind(e.target.value)}
-          className={inputClass}
-        >
-          <option value="CAR MEET">Meet</option>
-          <option value="DRIVE">Drive</option>
-        </select>
-      </label>
+      <Select label="Type" name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+        <option>Meet</option>
+        <option>Drive</option>
+      </Select>
+      <Field label="Title" name="title" required maxLength="120" defaultValue={d("title")} />
 
       <Field label="Pick a date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setWhen(compose(e.target.value, time)); }} />
       <Field label="Pick a time (optional)" type="time" value={time} onChange={(e) => { setTime(e.target.value); setWhen(compose(date, e.target.value)); }} />
+      <Wide>
+        <Field label="Shown on the website as (or type your own, e.g. Every Sunday)" name="when" value={when} onChange={(e) => setWhen(e.target.value)} maxLength="120" />
+      </Wide>
 
-      <div className="sm:col-span-2">
-        <Field
-          label="Shown on the website as (you can also type your own, e.g. Every Sunday)"
-          name="when"
-          value={when}
-          onChange={(e) => setWhen(e.target.value)}
-          maxLength="120"
-        />
-      </div>
+      <Field label={drive ? "Meeting point name" : "Venue name"} name="where" maxLength="120" defaultValue={d("where")} />
+      <Field label={drive ? "Meeting point (Google Maps link)" : "Venue (Google Maps link)"} name="url" maxLength="800" defaultValue={d("url")} />
 
-      <Field label="Where / Location name" name="where" maxLength="120" defaultValue={initial.where ?? ""} />
-      <Field label="Price (0 for free)" name="price" maxLength="20" defaultValue={initial.price ?? ""} />
-
-      {isDrive && (
+      {drive ? (
         <>
-          <Field label="Meeting point (Google Maps link)" name="meeting" maxLength="300" defaultValue={initial.meeting ?? ""} />
-          <Field label="Starting point (Google Maps link)" name="start" maxLength="300" defaultValue={initial.start ?? ""} />
-          <Field label="Ending point (Google Maps link)" name="end" maxLength="300" defaultValue={initial.end ?? ""} />
+          <Field label="Starting point name" name="start_name" maxLength="120" defaultValue={d("start_name")} />
+          <Field label="Starting point (Google Maps link)" name="start_link" maxLength="800" defaultValue={d("start_link")} />
+          <Field label="Ending point name" name="end_name" maxLength="120" defaultValue={d("end_name")} />
+          <Field label="Ending point (Google Maps link)" name="end_link" maxLength="800" defaultValue={d("end_link")} />
         </>
+      ) : (
+        <Field label="Area (e.g. ECR, OMR)" name="area" maxLength="60" defaultValue={d("area")} />
       )}
+      <Field label="Price (0 for free)" name="price" inputMode="numeric" maxLength="8" defaultValue={d("price")} />
 
-      <div className="sm:col-span-2">
-        <Field label="Description" name="description" rows="3" maxLength="500" defaultValue={initial.description ?? ""} />
-      </div>
+      <Wide>
+        <Field label={`What is this ${drive ? "drive" : "meet"} about?`} name="description" rows="4" maxLength="1500" defaultValue={d("description")} />
+      </Wide>
 
-      <div className="sm:col-span-2">
-        <Field label="More info link (https)" name="url" maxLength="300" defaultValue={initial.url ?? ""} />
-      </div>
-
-      <div className="sm:col-span-2">
-        {hasVideo && (
-          <label className="mb-3 flex items-center gap-2">
-            <input type="checkbox" name="removeVideo" className="w-auto" /> Remove current video
-          </label>
-        )}
-        <Field
-          label={hasVideo ? "Replace video (optional, max 20 MB)" : "Event video (optional, max 20 MB)"}
-          name="videoFile"
-          type="file"
-          accept="video/mp4,video/webm,video/quicktime"
-        />
-      </div>
-
-      <div className="sm:col-span-2">
+      <Wide>
         {image && (
           <div className="mb-3 flex items-center gap-3">
             <img src={image} alt="" className="h-16 w-28 object-cover" />
-            <label className="flex items-center gap-2">
-              <input type="checkbox" name="removePhoto" className="w-auto" /> Remove current photo
-            </label>
+            <label className="flex items-center gap-2"><input type="checkbox" name="removePhoto" className="w-auto" /> Remove current photo</label>
           </div>
         )}
-        <Field
-          label={image ? "Replace photo (optional)" : "Event photo (optional)"}
-          name="photo"
-          type="file"
-          accept="image/*"
-        />
-      </div>
+        <Field label={image ? "Replace photo (optional)" : "Photo (optional)"} name="photo" type="file" accept="image/*" />
+      </Wide>
+      <Wide>
+        <Field label={`Video, short clip up to ${MAX_VIDEO_MB} MB (optional)`} name="videoFile" type="file" accept="video/mp4,video/webm" />
+        <p className="mt-1 text-sm text-mute">It plays when someone hovers over the {drive ? "drive" : "event"}, and the photo shows the rest of the time.</p>
+      </Wide>
+      <Wide>
+        <Field label="Or paste a video link (https). Clear this box to remove the video." name="video" maxLength="800" defaultValue={d("video")} />
+      </Wide>
 
       {error && <p role="alert" className="font-bold text-brand sm:col-span-2">{error}</p>}
-
       <div className="flex gap-3 sm:col-span-2">
         <Button fill type="submit" disabled={busy}>{busy ? "Saving…" : submitLabel}</Button>
         {onCancel && <Button type="button" onClick={onCancel}>Cancel</Button>}

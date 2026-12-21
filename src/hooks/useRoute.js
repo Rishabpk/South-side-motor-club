@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 
-// "#/garage" -> "garage", anything else (including "#events") -> "" (home).
-const read = () => window.location.hash.match(/^#\/([\w-]*)/)?.[1] ?? "";
+// "#/garage" -> { name: "garage" }   "#/event/abc123" -> { name: "event", param: "abc123" }
+// Anything else (including "#events") is the home page: { name: "" }.
+const read = () => {
+  const m = window.location.hash.match(/^#\/([\w-]*)(?:\/([\w-]+))?/);
+  return { name: m?.[1] ?? "", param: m?.[2] };
+};
 
 export function useRoute() {
   const [route, setRoute] = useState(read);

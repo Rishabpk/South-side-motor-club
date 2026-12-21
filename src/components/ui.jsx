@@ -30,3 +30,18 @@ export function Field({ label, rows, ...props }) {
     </label>
   );
 }
+
+export function Select({ label, children, ...props }) {
+  return (
+    <label className="grid gap-1 font-medium">
+      {label}
+      <select className={inputClass} {...props}>{children}</select>
+    </label>
+  );
+}
+
+export const PinIcon = () => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" className="mt-1 h-4 w-4 shrink-0 fill-current text-brand">
+    <path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z" />
+  </svg>
+);

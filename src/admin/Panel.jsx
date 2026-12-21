@@ -2,13 +2,8 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import { Button, Field } from "../components/ui";
 import { adminCall } from "../lib/api";
 import { safeUrl } from "../lib/format";
-import { compress, toDataUrl } from "../lib/image";
+import { MAX_VIDEO_MB, compress, readDataUrl } from "../lib/image";
 import EventForm from "./EventForm";
-
-function drivePreviewUrl(url) {
-  const m = /(?:drive\.google\.com\/(?:file\/d\/|uc\?.*id=))([a-zA-Z0-9_-]+)/.exec(url);
-  return m ? ["https://drive.", "google.com", "/file/d/", m[1], "/preview"].join("") : "";
-}
 
 function Card({ row, panel, onAct, onSave, onRemove }) {
   const [note, setNote] = useState(row.message || "");
@@ -17,8 +12,6 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
   const run = async (action) => { setBusy(true); await onAct(row, action.values(note)); setBusy(false); };
   const remove = async () => { setBusy(true); await onRemove(row); setBusy(false); };
   const image = safeUrl(row.image);
-  const video = safeUrl(row.video);
-  const driveEmbed = video ? drivePreviewUrl(video) : "";
   const state = panel.statusText ? panel.statusText(row) : panel.status.map((k) => `${k.replace("_", " ")}: ${row[k] || "—"}`).join(" · ");
 
   if (mode === "edit") {
@@ -35,22 +28,9 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
 
   return (
     <div className="border border-line bg-card p-4">
-      {driveEmbed ? (
-        <iframe
-          src={driveEmbed}
-          title={row.title || "Event video"}
-          allow="autoplay"
-          loading="lazy"
-          className="mb-3 aspect-video w-full border-0"
-        />
-      ) : video ? (
-        <video src={video} controls className="mb-3 aspect-video w-full object-cover" />
-      ) : null}
-      {!video && image && (
-        <img src={image} alt="" loading="lazy" className="mb-3 aspect-video w-full object-cover" />
-      )}
+      {image && <img src={image} alt="" loading="lazy" className="mb-3 aspect-video w-full object-cover" />}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-        {panel.fields.map(([key, label]) => {
+        {panel.fields.filter(([key]) => String(row[key] ?? "") !== "").map(([key, label]) => {
           const value = String(row[key] ?? "");
           return (
             <Fragment key={key}>
@@ -104,45 +84,43 @@ export default function Panel({ panel, session, onLogout }) {
 
   const act = async (row, values) => { if (await call({ op: "update", row: row._row, values })) load(); };
 
-  const upload = async (file) => {
-    const r = await call({ op: "uploadImage", data: await compress(file) });
-    if (!r) throw new Error("upload failed");
+  // Photos are shrunk here. Videos go up as they are (short clips only). Both are stored in Drive.
+  // Errors are thrown with a readable message, which the form shows.
+  const upload = async (file, type) => {
+    if (type === "video" && file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`That video is over ${MAX_VIDEO_MB} MB. Use a shorter or smaller clip.`);
+    let data;
+    try { data = type === "video" ? await readDataUrl(file) : await compress(file); }
+    catch { throw new Error(type === "video" ? "That video couldn’t be read. Try an MP4 file." : "That photo couldn’t be read. Try a JPG or PNG."); }
+    const r = await call({ op: "uploadMedia", data });
+    if (!r) throw new Error("Couldn’t upload the file. Check your connection and try again.");
     return r.url;
   };
-
-  const uploadVideo = async (videoFile) => {
-    const r = await call({
-      op: "uploadVideo",
-      data: await toDataUrl(videoFile),
-      mimeType: videoFile.type,
-      fileName: videoFile.name
-    });
-    if (!r) throw new Error("video upload failed");
-    return r.url;
+  // Adds the uploaded photo/video links to the form values. Left out = the sheet keeps what it already has.
+  const withMedia = async (values, { file, videoFile, remove }) => {
+    const v = { ...values };
+    if (file) v.image = await upload(file, "image");
+    else if (remove) v.image = "";
+    if (videoFile) v.video = await upload(videoFile, "video");
+    return v;
   };
 
-  const publish = async (values, { file, video }) => {
-    if (file) values.image = await upload(file);
-    if (video) values.video = await uploadVideo(video);
-    if (!(await call({ op: "addEvent", values }))) return false;
+  const publish = async (values, opts) => {
+    if (!(await call({ op: "addEvent", values: await withMedia(values, opts) }))) return false;
     setPublished(true);
     load();
     return true;
   };
-
-  const save = async (row, values, { file, remove, video, removeVideo }) => {
-    if (file) values.image = await upload(file);
-    else if (remove) values.image = "";
-
-    if (video) values.video = await uploadVideo(video);
-    else if (removeVideo) values.video = "";
-
-    if (!(await call({ op: "updateEvent", row: row._row, expect: row.title, values }))) return false;
+  const save = async (row, values, opts) => {
+    // `expect` makes the sheet refuse the change if the row moved since this list loaded.
+    if (!(await call({ op: "updateEvent", row: row._row, expect: row.title, values: await withMedia(values, opts) }))) return false;
     load();
     return true;
   };
-
   const removeEvent = async (row) => { if (await call({ op: "deleteEvent", row: row._row, expect: row.title })) load(); };
+
+  const groups = rows && (panel.groups
+    ? panel.groups.map(([key, label]) => [label, rows.filter((r) => panel.groupOf(r) === key)]).filter(([, list]) => list.length)
+    : [["", rows]]);
 
   return (
     <div>
@@ -164,9 +142,14 @@ export default function Panel({ panel, session, onLogout }) {
       </div>
       {error && <p role="alert" className="mb-4 font-bold text-brand">{error}</p>}
       {rows && rows.length === 0 && <p className="text-mute">Nothing here yet.</p>}
-      <div className="grid gap-4 md:grid-cols-2">
-        {rows?.map((r) => <Card key={r._row} row={r} panel={panel} onAct={act} onSave={save} onRemove={removeEvent} />)}
-      </div>
+      {groups?.map(([label, list]) => (
+        <div key={label} className="mb-8">
+          {label && <h3 className="font-display mb-3 text-xl font-extrabold">{label} <span className="text-mute">({list.length})</span></h3>}
+          <div className="grid gap-4 md:grid-cols-2">
+            {list.map((r) => <Card key={r._row} row={r} panel={panel} onAct={act} onSave={save} onRemove={removeEvent} />)}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

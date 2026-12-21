@@ -9,10 +9,13 @@ export async function compress(file, max = 1280, quality = 0.8) {
   return canvas.toDataURL("image/jpeg", quality);
 }
 
-export const toDataUrl = (file) =>
+// Reads a file as a data URL (used for short video clips, which are uploaded as they are).
+export const readDataUrl = (file) =>
   new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(r.result);
-    r.onerror = reject;
-    r.readAsDataURL(file);
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
   });
+
+export const MAX_VIDEO_MB = 12;

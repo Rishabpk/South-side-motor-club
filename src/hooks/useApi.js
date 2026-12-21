@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { get, hasApi } from "../lib/api";
 
-// Returns `fallback` until the sheet answers. `map` turns rows into data, or null to keep the fallback.
+const cache = new Map(); // last sheet answer per query, so moving between pages doesn't flash a loading state
+
+// Returns `fallback` until the sheet answers. `map` turns rows into data.
 export function useApi(query, fallback, map) {
-  const [data, setData] = useState(fallback);
+  const [data, setData] = useState(() => (cache.has(query) ? map(cache.get(query)) : fallback));
   useEffect(() => {
     if (!hasApi) return;
     let live = true;
     get(query)
       .then((rows) => {
-        const next = Array.isArray(rows) ? map(rows) : null;
-        if (live && next) setData(next);
+        if (!Array.isArray(rows)) return;
+        cache.set(query, rows);
+        if (live) setData(map(rows));
       })
       .catch(() => { if (live) setData((prev) => prev ?? []); }); // on failure, stop "loading"
     return () => { live = false; };
