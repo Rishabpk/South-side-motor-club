@@ -7,9 +7,10 @@ import { useToast } from "./hooks/useToast";
 import EventPage from "./pages/EventPage";
 import GaragePage from "./pages/GaragePage";
 import Home from "./pages/Home";
+import JoinPage from "./pages/JoinPage";
 
 // To add a page: create it in src/pages and list it here. Its route is "#/<key>" (or "#/<key>/<param>").
-const PAGES = { garage: GaragePage, event: EventPage };
+const PAGES = { garage: GaragePage, event: EventPage, join: JoinPage };
 
 export default function App() {
   const { name, param } = useRoute();
