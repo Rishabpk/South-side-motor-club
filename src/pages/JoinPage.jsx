@@ -1,0 +1,383 @@
+import { useEffect, useState } from "react";
+import PageHeader from "../components/PageHeader";
+import { Button, Field, Section } from "../components/ui";
+import { get, hasApi, post } from "../lib/api";
+import { rid, safeColor, safeUrl } from "../lib/format";
+
+const CLOUDINARY_CLOUD = "xizrvwk1";
+const CLOUDINARY_PRESET = "southside_videos";
+const MAX_PHOTO_MB = 20;
+const STORE_KEY = "ssmc-member-profile";
+
+const COLORS = [
+  ["#111111", "Black"],
+  ["#f5f5f5", "White"],
+  ["#9ca3af", "Silver / Grey"],
+  ["#c9231f", "Red"],
+  ["#1d4ed8", "Blue"],
+  ["#eab308", "Yellow"],
+  ["#15803d", "Green"],
+  ["#ea580c", "Orange"],
+  ["#7e22ce", "Purple"],
+];
+
+const emptyRide = () => ({
+  key: rid(5),
+  car: "",
+  color: "#c9231f",
+  colorName: "Red",
+  mods: "",
+  image: "",
+  file: null,
+  preview: "",
+});
+
+async function uploadPhoto(file) {
+  if (file.size > MAX_PHOTO_MB * 1024 * 1024) {
+    throw new Error(`Photo must be under ${MAX_PHOTO_MB} MB.`);
+  }
+  const body = new FormData();
+  body.append("file", file);
+  body.append("upload_preset", CLOUDINARY_PRESET);
+  const endpoint = new URL("/v1_1/" + CLOUDINARY_CLOUD + "/image/upload", "https://api." + "cloudinary.com").href;
+  const res = await fetch(endpoint, { method: "POST", body });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.secure_url) {
+    throw new Error(data.error?.message || "Couldn’t upload photo. Please try again.");
+  }
+  return data.secure_url;
+}
+
+export function parseVehicles(row) {
+  try {
+    const parsed = JSON.parse(String(row.photos || ""));
+    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+  } catch { /* fallback */ }
+  return row.car
+    ? [{ car: String(row.car), color: "#c9231f", colorName: "", mods: String(row.mods || ""), image: safeUrl(row.photos) }]
+    : [];
+}
+
+export default function JoinPage({ notify }) {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [rides, setRides] = useState([emptyRide()]);
+  const [editId, setEditId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [submittedId, setSubmittedId] = useState("");
+
+  const [lookup, setLookup] = useState("");
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupMsg, setLookupMsg] = useState("");
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (saved?.phone) setLookup(saved.phone);
+      else if (saved?.id) setLookup(saved.id);
+    } catch { /* ignore */ }
+  }, []);
+
+  const updateRide = (idx, patch) => {
+    setRides((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
+  };
+
+  const addRide = () => setRides((prev) => [...prev, emptyRide()]);
+  const removeRide = (idx) => setRides((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
+
+  async function findMember(e) {
+    e.preventDefault();
+    const q = lookup.trim();
+    if (!q) return;
+    if (!hasApi) return setLookupMsg("Lookup works once the club sheet is connected.");
+    setLookupBusy(true);
+    setLookupMsg("");
+    try {
+      const isCode = /^SSMC-|^DR-/i.test(q);
+      const param = isCode ? `id=${encodeURIComponent(q.toUpperCase())}` : `phone=${encodeURIComponent(q)}`;
+      const d = await get(`action=status&${param}`);
+      if (d.status === "unknown" || !d.record) {
+        setLookupMsg("No existing profile found for that WhatsApp number or ID.");
+      } else {
+        const rec = d.record;
+        setEditId(rec.id);
+        setName(rec.name || "");
+        setPhone(rec.phone || "");
+        const loaded = parseVehicles(rec).map((v) => ({
+          ...emptyRide(),
+          car: v.car || "",
+          color: safeColor(v.color),
+          colorName: v.colorName || "",
+          mods: v.mods || "",
+          image: safeUrl(v.image),
+        }));
+        setRides(loaded.length ? loaded : [emptyRide()]);
+        setLookupMsg(`Loaded profile (${rec.id}) · Status: ${d.status}. Edit your vehicles or add another car/bike below.`);
+      }
+    } catch {
+      setLookupMsg("Couldn’t check right now. Try again in a moment.");
+    }
+    setLookupBusy(false);
+  }
+  async function submit(e) {
+    e.preventDefault();
+    setError("");
+
+    for (let i = 0; i < rides.length; i++) {
+      if (!rides[i].car.trim()) {
+        setError(`Please enter the Car or Bike name for Vehicle #${i + 1}.`);
+        return;
+      }
+      if (!rides[i].file && !rides[i].image) {
+        setError(`Please attach a photo (max 20 MB) for Vehicle #${i + 1}.`);
+        return;
+      }
+    }
+
+    setBusy(true);
+    try {
+      const uploadedRides = [];
+      for (const r of rides) {
+        const imageUrl = r.file ? await uploadPhoto(r.file) : r.image;
+        uploadedRides.push({
+          car: r.car.trim(),
+          color: r.color,
+          colorName: r.colorName.trim(),
+          mods: r.mods.trim(),
+          image: imageUrl,
+        });
+      }
+
+      const appId = editId || `SSMC-${rid(6)}`;
+      const carSummary = uploadedRides.map((r) => `${r.car}${r.colorName ? ` (${r.colorName})` : ""}`).join(", ");
+      const modsSummary = uploadedRides.map((r) => `${r.car}: ${r.mods || "Stock"}`).join(" | ");
+      const photosJson = JSON.stringify(uploadedRides);
+
+      let ok = false;
+      if (editId) {
+        const res = await post("updateApply", {
+          id: editId,
+          phone: phone.trim(),
+          values: {
+            name: name.trim(),
+            phone: phone.trim(),
+            car: carSummary,
+            area: "Chennai",
+            mods: modsSummary,
+            photos: photosJson,
+          },
+        });
+        ok = Boolean(res);
+      } else {
+        ok = await post("apply", [appId, name.trim(), phone.trim(), carSummary, "Chennai", modsSummary, photosJson]);
+      }
+
+      if (hasApi && !ok) {
+        throw new Error("Couldn’t submit your application. Please try again.");
+      }
+
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify({ id: appId, phone: phone.trim() }));
+      } catch { /* ignore */ }
+
+      setSubmittedId(appId);
+      setEditId(appId);
+      setRides(uploadedRides.map((v) => ({ ...emptyRide(), ...v })));
+      notify?.(editId ? "Profile updated and sent to admins for review." : `Application sent! Your ID is ${appId}`);
+    } catch (err) {
+      setError(err?.message || "Something went wrong. Please try again.");
+    }
+    setBusy(false);
+  }
+  return (
+    <Section>
+      <div className="mx-auto max-w-4xl">
+        <PageHeader title="Join Southside">
+          Southside Motor Club is an exclusive community for luxury, sports, and supercar/superbike owners. Submit your machine(s) below—once approved by our admins, your garage goes live on the site and you’ll be added to our WhatsApp community.
+        </PageHeader>
+
+        <form onSubmit={findMember} className="mb-10 rounded-sm border border-line bg-card p-5 sm:p-6">
+          <p className="font-display text-lg font-extrabold uppercase [font-stretch:110%]">
+            Already applied or a member adding another car?
+          </p>
+          <p className="mt-1 text-sm text-mute">
+            Enter your WhatsApp phone number (or Application ID) anytime—even months later—to update your details or add more vehicles.
+          </p>
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <Field
+                label="WhatsApp Number or Application ID"
+                value={lookup}
+                onChange={(e) => setLookup(e.target.value)}
+                placeholder="e.g. 9876543210 or SSMC-XXXXXX"
+                maxLength="30"
+              />
+            </div>
+            <Button type="submit" disabled={lookupBusy}>
+              {lookupBusy ? "Checking…" : "Load my profile"}
+            </Button>
+          </div>
+          {lookupMsg && <p role="status" className="mt-3 text-sm font-semibold text-brand">{lookupMsg}</p>}
+        </form>
+
+        <form onSubmit={submit} className="space-y-8">
+          <div className="rounded-sm border border-line bg-card p-6 sm:p-8">
+            <h2 className="font-display mb-5 text-xl font-extrabold uppercase [font-stretch:110%]">
+              Owner Details
+            </h2>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field
+                label="Full Name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                maxLength="60"
+                placeholder="e.g. Arjun Kumar"
+              />
+              <Field
+                label="Phone No. (WhatsApp)"
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                required
+                maxLength="20"
+                placeholder="e.g. +91 98765 43210"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            {rides.map((r, idx) => (
+              <div key={r.key} className="rounded-sm border border-line bg-card p-6 sm:p-8">
+                <div className="mb-5 flex items-center justify-between gap-4">
+                  <h2 className="font-display text-xl font-extrabold uppercase [font-stretch:110%]">
+                    Vehicle #{idx + 1}
+                  </h2>
+                  {rides.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeRide(idx)}
+                      className="cursor-pointer text-sm font-bold text-brand hover:underline"
+                    >
+                      Remove vehicle
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid gap-5">
+                  <Field
+                    label="Car or Bike (Make & Model)"
+                    value={r.car}
+                    onChange={(e) => updateRide(idx, { car: e.target.value })}
+                    required
+                    maxLength="80"
+                    placeholder="e.g. Porsche 911 GT3 / BMW M340i"
+                  />
+
+                  <div>
+                    <span className="mb-2 block text-sm font-semibold">Colour</span>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {COLORS.map(([hex, label]) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          title={label}
+                          onClick={() => updateRide(idx, { color: hex, colorName: label })}
+                          className={`h-8 w-8 cursor-pointer rounded-full border-2 transition ${
+                            r.color === hex ? "scale-110 border-fg ring-2 ring-brand" : "border-line"
+                          }`}
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                      <input
+                        type="color"
+                        aria-label="Custom colour"
+                        value={r.color}
+                        onChange={(e) => updateRide(idx, { color: e.target.value })}
+                        className="h-8 w-10 cursor-pointer border border-line bg-transparent p-0.5"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={r.colorName}
+                      onChange={(e) => updateRide(idx, { colorName: e.target.value })}
+                      placeholder="Colour name (e.g. Guards Red, Miami Blue)"
+                      maxLength="40"
+                      className="mt-2 w-full rounded-sm border border-line bg-bg px-3 py-2 text-sm"
+                    />
+                  </div>
+
+                  <Field
+                    label="Modifications (One line about your build)"
+                    value={r.mods}
+                    onChange={(e) => updateRide(idx, { mods: e.target.value })}
+                    maxLength="140"
+                    placeholder="e.g. Stage 2 tune, Akrapovic exhaust, forged wheels (or Stock)"
+                  />
+
+                  <div>
+                    {(r.preview || r.image) && (
+                      <img
+                        src={r.preview || r.image}
+                        alt={r.car || "Vehicle preview"}
+                        className="mb-3 h-40 w-64 rounded-sm border border-line object-cover"
+                      />
+                    )}
+                    <Field
+                      label={`${r.image ? "Replace photo" : "Vehicle Photo"} (Max 20 MB attachment)`}
+                      type="file"
+                      accept="image/*"
+                      required={!r.image}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        if (f.size > MAX_PHOTO_MB * 1024 * 1024) {
+                          setError(`Photo is over ${MAX_PHOTO_MB} MB. Please pick a smaller image.`);
+                          return;
+                        }
+                        setError("");
+                        updateRide(idx, { file: f, preview: URL.createObjectURL(f) });
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <Button type="button" onClick={addRide}>
+              + Add another car / bike
+            </Button>
+          </div>
+
+          {error && (
+            <p role="alert" className="font-bold text-brand">
+              {error}
+            </p>
+          )}
+
+          {submittedId && (
+            <div role="status" className="rounded-sm border border-line bg-card p-5">
+              <p className="font-display text-lg font-extrabold uppercase">Application Submitted</p>
+              <p className="mt-1 text-sm text-mute">
+                Your Application ID is <strong className="text-fg">{submittedId}</strong>. Once approved by our admins, your vehicle(s) will appear in the Garage!
+              </p>
+            </div>
+          )}
+
+          <div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="cursor-pointer rounded-sm bg-brand px-6 py-3 font-bold text-white uppercase transition hover:opacity-90 disabled:opacity-50"
+            >
+              {busy ? "Uploading & Submitting…" : editId ? "Save & Re-submit for Approval" : "Submit Application"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Section>
+  );
+}
