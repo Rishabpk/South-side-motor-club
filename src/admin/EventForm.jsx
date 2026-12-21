@@ -77,9 +77,15 @@ export default function EventForm({ initial = {}, submitLabel, onSubmit, onCance
       {drive ? (
         <>
           <Field label="Starting point name" name="start_name" maxLength="120" defaultValue={d("start_name")} />
-          <Field label="Starting point (Google Maps link)" name="start_link" maxLength="800" defaultValue={d("start_link")} />
           <Field label="Ending point name" name="end_name" maxLength="120" defaultValue={d("end_name")} />
-          <Field label="Ending point (Google Maps link)" name="end_link" maxLength="800" defaultValue={d("end_link")} />
+          <Wide>
+            <Field
+              label="Route Map: Start to Finish (Google Maps link)"
+              name="start_link"
+              maxLength="800"
+              defaultValue={d("start_link") || d("end_link")}
+            />
+          </Wide>
         </>
       ) : (
         <Field label="Area (e.g. ECR, OMR)" name="area" maxLength="60" defaultValue={d("area")} />
