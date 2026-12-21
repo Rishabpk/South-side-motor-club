@@ -101,7 +101,7 @@ export default function Panel({ panel, session, onLogout }) {
 
   const act = async (row, values) => { if (await call({ op: "update", row: row._row, values })) load(); };
 
-  // Photos are shrunk and stored via Apps Script. Videos go directly to Cloudinary for smooth streaming.
+  // Photos go to Apps Script. Videos go directly to Cloudinary for smooth streaming.
   const upload = async (file, type) => {
     if (type === "video") {
       if (file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`That video is over ${MAX_VIDEO_MB} MB. Use a shorter or smaller clip.`);
