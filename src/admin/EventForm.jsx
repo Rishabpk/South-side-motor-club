@@ -1,8 +1,29 @@
 import { useState } from "react";
 import { Button, Field, Select } from "../components/ui";
 import { eventType } from "../lib/events";
-import { formValues, safeUrl } from "../lib/format";
+import { formatWhen, formValues, safeUrl } from "../lib/format";
 import { MAX_VIDEO_MB } from "../lib/image";
+
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+// Parses formatted text like "Wed, 23 Dec 2026, 4:07 PM" back into { date: "2026-12-23", time: "16:07" }
+function parseInitialWhen(raw) {
+  const clean = formatWhen(raw);
+  const m = /(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})(?:,\s*(\d{1,2}):(\d{2})\s*(AM|PM))?/i.exec(clean);
+  if (!m) return { date: "", time: "", text: clean };
+  const day = String(m[1]).padStart(2, "0");
+  const mon = String(MONTHS[m[2].toLowerCase()] || 1).padStart(2, "0");
+  const date = `${m[3]}-${mon}-${day}`;
+  let time = "";
+  if (m[4] && m[5]) {
+    let h = Number(m[4]);
+    const ap = (m[6] || "").toUpperCase();
+    if (ap === "PM" && h < 12) h += 12;
+    if (ap === "AM" && h === 12) h = 0;
+    time = `${String(h).padStart(2, "0")}:${m[5]}`;
+  }
+  return { date, time, text: clean };
+}
 
 // "2026-12-21" + "06:00" -> "Mon, 21 Dec 2026, 6:00 AM". Always plain text, so Google Sheets can't turn it into a date value.
 function compose(date, time) {
@@ -24,10 +45,11 @@ const Wide = ({ children }) => <div className="sm:col-span-2">{children}</div>;
 
 // onSubmit(values, { file, videoFile, remove, removeVideo }) resolves true when saved. Used for publishing and editing.
 export default function EventForm({ initial = {}, submitLabel, onSubmit, onCancel }) {
+  const parsed = parseInitialWhen(initial.when);
   const [kind, setKind] = useState(eventType(initial.kind));
-  const [when, setWhen] = useState(initial.when ?? "");
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
+  const [when, setWhen] = useState(parsed.text);
+  const [date, setDate] = useState(parsed.date);
+  const [time, setTime] = useState(parsed.time);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const isEdit = Boolean(initial.title);
