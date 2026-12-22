@@ -21,14 +21,15 @@ function doPost(e) {
   if (d.type === "admin") return admin(d);
 
   if (d.type === "updateApply") {
+    var payload = d.row || d;
     var shApp = SpreadsheetApp.getActive().getSheetByName("Applications");
     var data = shApp.getDataRange().getValues();
     var head = data[0].map(String);
     var idCol = head.indexOf("id");
-    var targetId = String(d.id || "").toUpperCase();
+    var targetId = String(payload.id || "").toUpperCase();
     for (var i = 1; i < data.length; i++) {
       if (String(data[i][idCol]).toUpperCase() === targetId) {
-        var vals = d.values || {};
+        var vals = payload.values || {};
         Object.keys(vals).forEach(function (k) {
           var col = head.indexOf(k);
           if (col > -1) shApp.getRange(i + 1, col + 1).setValue(clean(vals[k]));
