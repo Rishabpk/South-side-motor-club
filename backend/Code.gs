@@ -15,6 +15,27 @@ function doPost(e) {
   var d = JSON.parse(e.postData.contents);
   if (d.type === "admin") return admin(d);
 
+  if (d.type === "updateApply") {
+    var shApp = SpreadsheetApp.getActive().getSheetByName("Applications");
+    var data = shApp.getDataRange().getValues();
+    var head = data[0].map(String);
+    var idCol = head.indexOf("id");
+    var targetId = String(d.id || "").toUpperCase();
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][idCol]).toUpperCase() === targetId) {
+        var vals = d.values || {};
+        Object.keys(vals).forEach(function (k) {
+          var col = head.indexOf(k);
+          if (col > -1) shApp.getRange(i + 1, col + 1).setValue(clean(vals[k]));
+        });
+        var statusCol = head.indexOf("status");
+        if (statusCol > -1) shApp.getRange(i + 1, statusCol + 1).setValue("pending");
+        return out("ok");
+      }
+    }
+    return out("not found");
+  }
+
   var name = PUBLIC_TABS[d.type];
   if (!name || !Array.isArray(d.row)) return out("bad request");
   var sh = SpreadsheetApp.getActive().getSheetByName(name);
@@ -35,12 +56,17 @@ function doGet(e) {
   }
   if (action === "status") {
     var id = String(e.parameter.id || "").toUpperCase();
-    var hit = rows(ss.getSheetByName("Applications")).filter(function (r) { return String(r.id).toUpperCase() === id; })[0];
-    return json(hit ? { status: String(hit.status || "pending").toLowerCase(), message: hit.message || "" } : { status: "unknown" });
+    var phone = String(e.parameter.phone || "").replace(/\D/g, "");
+    var allApps = rows(ss.getSheetByName("Applications"));
+    var hit = allApps.filter(function (r) {
+      if (id && String(r.id).toUpperCase() === id) return true;
+      if (phone && String(r.phone || "").replace(/\D/g, "").slice(-10) === phone.slice(-10)) return true;
+      return false;
+    }).pop();
+    return json(hit ? { status: String(hit.status || "pending").toLowerCase(), message: hit.message || "", record: hit } : { status: "unknown" });
   }
   return json([]);
 }
-
 // ---------- admin ----------
 function admin(d) {
   var code = PropertiesService.getScriptProperties().getProperty("ADMIN_CODE");
@@ -89,7 +115,6 @@ function admin(d) {
     audit(ss, d, "");
     return json({ ok: true });
   }
-
   if (d.op === "updateEvent") {
     var evSh = ss.getSheetByName("Events");
     var evRow = Number(d.row);
@@ -132,7 +157,6 @@ function admin(d) {
     });
     return json({ ok: true, rows: list.reverse() });
   }
-
   if (d.op === "update") {
     var row = Number(d.row);
     if (!(row >= 2 && row <= sh.getLastRow())) return json({ error: "bad row" });
@@ -158,7 +182,7 @@ function audit(ss, d, what) {
 
 // ---------- helpers ----------
 function clean(v) {
-  v = String(v == null ? "" : v).slice(0, 500);
+  v = String(v == null ? "" : v).slice(0, 5000);
   return /^[=+\-@]/.test(v) ? "'" + v : v;
 }
 function rows(sh) {
