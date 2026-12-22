@@ -3,13 +3,18 @@
 // Sheet tabs and header rows (row 1, exactly as written):
 //   Events:       title | kind | when | where | price | url | show | image | video | description
 //   Applications: time | id | name | phone | car | area | mods | photos | status | message
-//   Garage:       time | car | owner | color | note | approved
+//   Garage:       time | car | owner | color | note | approved | image
 //   Bookings:     time | code | event | tickets | name | phone | total | paid | checked_in
 //
 // After pasting this file, use Deploy > Manage deployments > Edit > New version.
 
 var PUBLIC_TABS = { booking: "Bookings", apply: "Applications", ride: "Garage" };
-var EDITABLE = { Applications: ["status", "message"], Garage: ["approved"], Events: ["show"], Bookings: ["paid", "checked_in"] };
+var EDITABLE = {
+  Applications: ["status", "message"],
+  Garage: ["car", "owner", "color", "note", "approved", "image"],
+  Events: ["show"],
+  Bookings: ["paid", "checked_in"]
+};
 
 function doPost(e) {
   var d = JSON.parse(e.postData.contents);
@@ -52,7 +57,9 @@ function doGet(e) {
   if (action === "garage") {
     return json(rows(ss.getSheetByName("Garage")).filter(function (r) {
       return String(r.approved).toLowerCase() === "yes";
-    }).map(function (r) { return { car: r.car, owner: r.owner, color: r.color, note: r.note }; }));
+    }).map(function (r) {
+      return { car: r.car, owner: r.owner, color: r.color, note: r.note, image: r.image || "" };
+    }));
   }
   if (action === "status") {
     var id = String(e.parameter.id || "").toUpperCase();
@@ -67,6 +74,7 @@ function doGet(e) {
   }
   return json([]);
 }
+
 // ---------- admin ----------
 function admin(d) {
   var code = PropertiesService.getScriptProperties().getProperty("ADMIN_CODE");
@@ -77,7 +85,7 @@ function admin(d) {
   if (d.op === "login") return json({ ok: true });
 
   var ss = SpreadsheetApp.getActive();
-  if (d.op === "uploadImage") {
+  if (d.op === "uploadImage" || d.op === "uploadMedia") {
     var m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(String(d.data || ""));
     if (!m || m[2].length > 4000000) return json({ error: "bad image" });
     var blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], "event-" + Date.now() + ".jpg");
@@ -115,6 +123,7 @@ function admin(d) {
     audit(ss, d, "");
     return json({ ok: true });
   }
+
   if (d.op === "updateEvent") {
     var evSh = ss.getSheetByName("Events");
     var evRow = Number(d.row);
@@ -147,6 +156,60 @@ function admin(d) {
   var sh = ss.getSheetByName(tab);
   var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
 
+  if (d.op === "deleteRow") {
+    var rDel = Number(d.row);
+    if (!(rDel >= 2 && rDel <= sh.getLastRow())) return json({ error: "bad row" });
+    sh.deleteRow(rDel);
+    audit(ss, d, "delete " + tab + " row " + rDel);
+    return json({ ok: true });
+  }
+
+  if (d.op === "approveApplication") {
+    var aRow = Number(d.row);
+    if (!(aRow >= 2 && aRow <= sh.getLastRow())) return json({ error: "bad row" });
+    var stCol = head.indexOf("status");
+    var msgCol = head.indexOf("message");
+    if (stCol > -1) sh.getRange(aRow, stCol + 1).setValue("approved");
+    if (msgCol > -1 && d.message !== undefined) sh.getRange(aRow, msgCol + 1).setValue(clean(d.message));
+
+    var gSh = ss.getSheetByName("Garage");
+    var gHead = gSh.getRange(1, 1, 1, gSh.getLastColumn()).getValues()[0].map(String);
+    var gData = gSh.getDataRange().getValues();
+    var rides = Array.isArray(d.rides) ? d.rides : [];
+
+    rides.forEach(function (ride) {
+      var existingRow = -1;
+      var carIdx = gHead.indexOf("car");
+      var ownerIdx = gHead.indexOf("owner");
+      for (var i = 1; i < gData.length; i++) {
+        if (carIdx > -1 && ownerIdx > -1 &&
+            String(gData[i][carIdx]).toLowerCase() === String(ride.car || "").toLowerCase() &&
+            String(gData[i][ownerIdx]).toLowerCase() === String(ride.owner || "").toLowerCase()) {
+          existingRow = i + 1;
+          break;
+        }
+      }
+      var rowObj = {
+        time: new Date(),
+        car: clean(ride.car),
+        owner: clean(ride.owner),
+        color: clean(ride.color || "#c9231f"),
+        note: clean(ride.note || ""),
+        approved: "yes",
+        image: clean(ride.image || "")
+      };
+      if (existingRow > -1) {
+        gHead.forEach(function (colName, cIdx) {
+          if (rowObj[colName] !== undefined) gSh.getRange(existingRow, cIdx + 1).setValue(rowObj[colName]);
+        });
+      } else {
+        gSh.appendRow(gHead.map(function (colName) { return rowObj[colName] !== undefined ? rowObj[colName] : ""; }));
+      }
+    });
+    audit(ss, d, "approve row " + aRow);
+    return json({ ok: true });
+  }
+
   if (d.op === "list") {
     var list = [];
     sh.getDataRange().getValues().slice(1).forEach(function (r, i) {
@@ -157,6 +220,7 @@ function admin(d) {
     });
     return json({ ok: true, rows: list.reverse() });
   }
+
   if (d.op === "update") {
     var row = Number(d.row);
     if (!(row >= 2 && row <= sh.getLastRow())) return json({ error: "bad row" });
@@ -196,3 +260,4 @@ function rows(sh) {
 }
 function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function out(t) { return ContentService.createTextOutput(t); }
+
