@@ -53,7 +53,10 @@ function GarageEditForm({ initial, onSave, onCancel }) {
       <Field label="Owner Name" name="owner" required maxLength="60" defaultValue={initial.owner || ""} />
       <Field label="Colour" name="color" type="color" defaultValue={safeColor(initial.color)} />
       <Field label="Modifications" name="note" maxLength="140" defaultValue={initial.note || ""} />
-      <div className="sm:col-span-2">
+            <div className="sm:col-span-2">
+        {safeUrl(initial.image) && (
+          <img src={safeUrl(initial.image)} alt={initial.car || ""} className="mb-3 h-24 w-40 rounded-sm border border-line object-cover" />
+        )}
         <Field label="Replace Photo (optional, max 20 MB)" name="photo" type="file" accept="image/*" />
       </div>
       {error && <p role="alert" className="font-bold text-brand sm:col-span-2">{error}</p>}
