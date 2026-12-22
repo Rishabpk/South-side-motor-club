@@ -195,19 +195,14 @@ export default function Panel({ panel, session, onLogout }) {
     if (await call(body)) load();
   };
 
-  const upload = async (file, type) => {
+    const upload = async (file, type) => {
     if (type === "video") {
       if (file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`That video is over ${MAX_VIDEO_MB} MB. Use a shorter or smaller clip.`);
       return uploadToCloudinary(file, "video");
     }
-    let data;
-    try { data = await compress(file); }
-    catch { throw new Error("That photo couldn’t be read. Try a JPG or PNG."); }
-    const r = await call({ op: "uploadMedia", data });
-    if (!r) throw new Error("Couldn’t upload the file. Check your connection and try again.");
-    return r.url;
+    if (file.size > 20 * 1024 * 1024) throw new Error("That photo is over 20 MB. Please pick a smaller image.");
+    return uploadToCloudinary(file, "image");
   };
-
   const withMedia = async (values, { file, videoFile, remove, removeVideo }) => {
     const v = { ...values };
     if (file) v.image = await upload(file, "image");
