@@ -240,9 +240,11 @@ export default function Panel({ panel, session, onLogout }) {
     if (await call({ op, row: row._row, expect: row.title })) load();
   };
 
-  const groups = rows && (panel.groups
-    ? panel.groups.map(([key, label]) => [label, rows.filter((r) => panel.groupOf(r) === key)]).filter(([, list]) => list.length)
-    : [["", rows]]);
+   const visibleRows = rows && (panel.filter ? rows.filter(panel.filter) : rows);
+
+  const groups = visibleRows && (panel.groups
+    ? panel.groups.map(([key, label]) => [label, visibleRows.filter((r) => panel.groupOf(r) === key)]).filter(([, list]) => list.length)
+    : [["", visibleRows]]);
 
   return (
     <div>
@@ -259,11 +261,11 @@ export default function Panel({ panel, session, onLogout }) {
         </p>
       )}
       <div className="mb-4 flex items-center justify-between">
-        <span className="text-mute">{rows ? `${rows.length} ${panel.label.toLowerCase()}` : "Loading…"}</span>
+        <span className="text-mute">{visibleRows ? `${visibleRows.length} ${panel.label.toLowerCase()}` : "Loading…"}</span>
         <Button small onClick={load}>Refresh</Button>
       </div>
       {error && <p role="alert" className="mb-4 font-bold text-brand">{error}</p>}
-      {rows && rows.length === 0 && <p className="text-mute">Nothing here yet.</p>}
+      {visibleRows && visibleRows.length === 0 && <p className="text-mute">Nothing here yet.</p>}
       {groups?.map(([label, list]) => (
         <div key={label} className="mb-8">
           {label && <h3 className="font-display mb-3 text-xl font-extrabold">{label} <span className="text-mute">({list.length})</span></h3>}
