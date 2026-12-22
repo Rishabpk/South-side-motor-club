@@ -5,10 +5,19 @@ export const eventType = (kind) => (/drive/i.test(String(kind ?? "")) ? "Drive" 
 
 const point = (name, link) => ({ name: String(name || ""), link: safeUrl(link) });
 
+const slugify = (text, idx) => {
+  const clean = String(text || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return clean ? `${clean}-${idx + 1}` : `event-${idx + 1}`;
+};
+
 // Turns raw sheet rows into the shape the site uses. The sheet is untrusted, so every link is checked.
 export const toEvents = (rows) =>
-  rows.map((r) => ({
-    id: String(r.id || ""),
+  rows.map((r, idx) => ({
+    id: String(r.id || "").trim() || slugify(r.title, idx),
     title: String(r.title),
     kind: eventType(r.kind),
     when: r.when,
