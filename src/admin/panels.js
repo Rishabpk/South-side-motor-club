@@ -4,6 +4,7 @@ import { eventType } from "../lib/events";
 export const PANELS = [
   {
     tab: "Applications", label: "Applications", note: true, remove: true, status: ["status"],
+    filter: (row) => !["approved", "declined"].includes(String(row.status || "").toLowerCase()),
     fields: [["id", "ID"], ["name", "Name"], ["phone", "WhatsApp"], ["car", "Vehicles"], ["mods", "Builds"]],
     actions: [
       { label: "Approve & Add to Garage", op: "approveApplication" },
