@@ -57,7 +57,6 @@ export function parseVehicles(row) {
     ? [{ car: String(row.car), color: "#c9231f", colorName: "", mods: String(row.mods || ""), image: safeUrl(row.photos) }]
     : [];
 }
-
 export default function JoinPage({ notify }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -74,8 +73,8 @@ export default function JoinPage({ notify }) {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-      if (saved?.phone) setLookup(saved.phone);
-      else if (saved?.id) setLookup(saved.id);
+      if (saved?.phone) setLookup(String(saved.phone));
+      else if (saved?.id) setLookup(String(saved.id));
     } catch { /* ignore */ }
   }, []);
 
@@ -88,7 +87,7 @@ export default function JoinPage({ notify }) {
 
   async function findMember(e) {
     e.preventDefault();
-    const q = lookup.trim();
+    const q = String(lookup || "").trim();
     if (!q) return;
     if (!hasApi) return setLookupMsg("Lookup works once the club sheet is connected.");
     setLookupBusy(true);
@@ -101,15 +100,15 @@ export default function JoinPage({ notify }) {
         setLookupMsg("No existing profile found for that WhatsApp number or ID.");
       } else {
         const rec = d.record;
-        setEditId(rec.id);
-        setName(rec.name || "");
-        setPhone(rec.phone || "");
+        setEditId(String(rec.id || ""));
+        setName(String(rec.name || ""));
+        setPhone(String(rec.phone || ""));
         const loaded = parseVehicles(rec).map((v) => ({
           ...emptyRide(),
-          car: v.car || "",
+          car: String(v.car || ""),
           color: safeColor(v.color),
-          colorName: v.colorName || "",
-          mods: v.mods || "",
+          colorName: String(v.colorName || ""),
+          mods: String(v.mods || ""),
           image: safeUrl(v.image),
         }));
         setRides(loaded.length ? loaded : [emptyRide()]);
@@ -125,7 +124,7 @@ export default function JoinPage({ notify }) {
     setError("");
 
     for (let i = 0; i < rides.length; i++) {
-      if (!rides[i].car.trim()) {
+      if (!String(rides[i].car || "").trim()) {
         setError(`Please enter the Car or Bike name for Vehicle #${i + 1}.`);
         return;
       }
@@ -141,15 +140,17 @@ export default function JoinPage({ notify }) {
       for (const r of rides) {
         const imageUrl = r.file ? await uploadPhoto(r.file) : r.image;
         uploadedRides.push({
-          car: r.car.trim(),
+          car: String(r.car || "").trim(),
           color: r.color,
-          colorName: r.colorName.trim(),
-          mods: r.mods.trim(),
+          colorName: String(r.colorName || "").trim(),
+          mods: String(r.mods || "").trim(),
           image: imageUrl,
         });
       }
 
       const appId = editId || `SSMC-${rid(6)}`;
+      const cleanName = String(name || "").trim();
+      const cleanPhone = String(phone || "").trim();
       const carSummary = uploadedRides.map((r) => `${r.car}${r.colorName ? ` (${r.colorName})` : ""}`).join(", ");
       const modsSummary = uploadedRides.map((r) => `${r.car}: ${r.mods || "Stock"}`).join(" | ");
       const photosJson = JSON.stringify(uploadedRides);
@@ -158,10 +159,10 @@ export default function JoinPage({ notify }) {
       if (editId) {
         const res = await post("updateApply", {
           id: editId,
-          phone: phone.trim(),
+          phone: cleanPhone,
           values: {
-            name: name.trim(),
-            phone: phone.trim(),
+            name: cleanName,
+            phone: cleanPhone,
             car: carSummary,
             area: "Chennai",
             mods: modsSummary,
@@ -170,7 +171,7 @@ export default function JoinPage({ notify }) {
         });
         ok = Boolean(res);
       } else {
-        ok = await post("apply", [appId, name.trim(), phone.trim(), carSummary, "Chennai", modsSummary, photosJson]);
+        ok = await post("apply", [appId, cleanName, cleanPhone, carSummary, "Chennai", modsSummary, photosJson]);
       }
 
       if (hasApi && !ok) {
@@ -178,7 +179,7 @@ export default function JoinPage({ notify }) {
       }
 
       try {
-        localStorage.setItem(STORE_KEY, JSON.stringify({ id: appId, phone: phone.trim() }));
+        localStorage.setItem(STORE_KEY, JSON.stringify({ id: appId, phone: cleanPhone }));
       } catch { /* ignore */ }
 
       setSubmittedId(appId);
@@ -218,17 +219,16 @@ export default function JoinPage({ notify }) {
               {lookupBusy ? "Checking…" : "Load my profile"}
             </Button>
           </div>
-{lookupMsg && (
-  <p
-    role="status"
-    className={`mt-3 text-sm font-semibold ${
-      /status:\s*approved/i.test(lookupMsg) ? "text-emerald-400" : "text-brand"
-    }`}
-  >
-    {lookupMsg}
-  </p>
-)}
-
+          {lookupMsg && (
+            <p
+              role="status"
+              className={`mt-3 text-sm font-semibold ${
+                /status:\s*approved/i.test(lookupMsg) ? "text-emerald-400" : "text-brand"
+              }`}
+            >
+              {lookupMsg}
+            </p>
+          )}
         </form>
 
         <form onSubmit={submit} className="space-y-8">
