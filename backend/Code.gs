@@ -2,7 +2,8 @@
 //
 // Sheet tabs and header rows (row 1, exactly as written):
 //   Events:       title | kind | when | where | price | url | show | image | video | description
-//   Applications: time | id | name | phone | car | area | mods | photos | status | message
+//   Applications: time | id | name | phone | car | area | mods | photos | status | message | pin (added automatically)
+//   Forgotten PIN: type a new 4-digit number in that member's pin cell.
 //   Garage:       time | car | owner | color | note | approved | image
 //   Bookings:     time | code | event | tickets | name | phone | total | paid | checked_in
 //   Settings:     key | value   (made automatically the first time you change the hero video)
@@ -10,7 +11,8 @@
 //
 // After pasting this file, use Deploy > Manage deployments > Edit > New version.
 
-var PUBLIC_TABS = { booking: "Bookings", apply: "Applications", ride: "Garage" };
+var PUBLIC_TABS = { booking: "Bookings", apply: "Applications" }; // the Garage is admin-only
+var APPLICANT_FIELDS = ["name", "phone", "car", "area", "mods", "photos"]; // what applicants may change
 var EDITABLE = {
   Applications: ["status", "message"],
   Garage: ["car", "owner", "color", "note", "approved", "image"],
@@ -22,32 +24,38 @@ function doPost(e) {
   var d = JSON.parse(e.postData.contents);
   if (d.type === "admin") return admin(d);
 
+  if (d.type === "profile") {
+    var found = findProfile(d);
+    if (found === "locked") return json({ status: "locked" });
+    if (!found) return json({ status: "unknown" });
+    var hit = found.record;
+    var record = { id: hit.id };
+    APPLICANT_FIELDS.forEach(function (k) { record[k] = hit[k]; });
+    return json({ status: String(hit.status || "pending").toLowerCase(), record: record, hasPin: String(hit.pin || "") !== "" });
+  }
+
   if (d.type === "updateApply") {
     var payload = d.row || d;
-    var shApp = SpreadsheetApp.getActive().getSheetByName("Applications");
-    var data = shApp.getDataRange().getValues();
-    var head = data[0].map(String);
-    var idCol = head.indexOf("id");
-    var targetId = String(payload.id || "").toUpperCase();
-    for (var i = 1; i < data.length; i++) {
-      if (String(data[i][idCol]).toUpperCase() === targetId) {
-        var vals = payload.values || {};
-        Object.keys(vals).forEach(function (k) {
-          var col = head.indexOf(k);
-          if (col > -1) shApp.getRange(i + 1, col + 1).setValue(clean(vals[k]));
-        });
-        var statusCol = head.indexOf("status");
-        if (statusCol > -1) shApp.getRange(i + 1, statusCol + 1).setValue("pending");
-        return out("ok");
-      }
-    }
-    return out("not found");
+    var mine = findProfile(payload, payload.id);
+    if (!mine || mine === "locked") return out("not found");
+    var shApp = mine.sheet;
+    var head = mine.head;
+    var vals = payload.values || {};
+    APPLICANT_FIELDS.forEach(function (k) {
+      var col = head.indexOf(k);
+      if (col > -1 && vals[k] !== undefined) shApp.getRange(mine.row, col + 1).setValue(clean(vals[k]));
+    });
+    var statusCol = head.indexOf("status");
+    if (statusCol > -1) shApp.getRange(mine.row, statusCol + 1).setValue("pending");
+    if (String(mine.record.pin || "") === "") savePin(shApp, mine.row, mine.record.id, payload.newPin);
+    return out("ok");
   }
 
   var name = PUBLIC_TABS[d.type];
   if (!name || !Array.isArray(d.row)) return out("bad request");
   var sh = SpreadsheetApp.getActive().getSheetByName(name);
   sh.appendRow([new Date()].concat(d.row.slice(0, 8).map(clean)));
+  if (d.type === "apply") savePin(sh, sh.getLastRow(), d.row[0], d.pin);
   return out("ok");
 }
 
@@ -67,17 +75,6 @@ function doGet(e) {
     }).map(function (r) {
       return { car: r.car, owner: r.owner, color: r.color, note: r.note, image: r.image || "" };
     }));
-  }
-  if (action === "status") {
-    var id = String(e.parameter.id || "").toUpperCase();
-    var phone = String(e.parameter.phone || "").replace(/\D/g, "");
-    var allApps = rows(ss.getSheetByName("Applications"));
-    var hit = allApps.filter(function (r) {
-      if (id && String(r.id).toUpperCase() === id) return true;
-      if (phone && String(r.phone || "").replace(/\D/g, "").slice(-10) === phone.slice(-10)) return true;
-      return false;
-    }).pop();
-    return json(hit ? { status: String(hit.status || "pending").toLowerCase(), message: hit.message || "", record: hit } : { status: "unknown" });
   }
   return json([]);
 }
@@ -284,6 +281,58 @@ function audit(ss, d, what) {
 }
 
 // ---------- helpers ----------
+function last10(p) { return String(p || "").replace(/\D/g, "").slice(-10); }
+
+// PINs are stored scrambled. A plain number typed into the sheet by an admin also works.
+function hashPin(id, pin) {
+  return "h:" + Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(id).toUpperCase() + ":" + pin)
+    .map(function (b) { return ("0" + (b & 255).toString(16)).slice(-2); }).join("");
+}
+function pinMatches(stored, id, pin) {
+  if (!/^\d{4}$/.test(pin)) return false;
+  return stored.indexOf("h:") === 0 ? stored === hashPin(id, pin) : ("000" + stored).slice(-4) === pin;
+}
+function savePin(sh, row, id, pin) {
+  if (!/^\d{4}$/.test(String(pin || ""))) return;
+  var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  var col = head.indexOf("pin") + 1;
+  if (!col) { col = head.length + 1; sh.getRange(1, col).setValue("pin"); }
+  sh.getRange(row, col).setValue(hashPin(id, pin));
+}
+
+// Finds the applicant's own row: phone + PIN, or phone + Application ID for people who have no PIN yet.
+// Five wrong tries lock that phone number for an hour.
+function findProfile(d, onlyId) {
+  var phone = last10(d.phone);
+  if (phone.length !== 10) return null;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var cache = CacheService.getScriptCache();
+    var tries = Number(cache.get("tries:" + phone) || 0);
+    if (tries >= 5) return "locked";
+    var sh = SpreadsheetApp.getActive().getSheetByName("Applications");
+    var data = sh.getDataRange().getValues();
+    var head = data[0].map(String);
+    var pin = String(d.pin || "");
+    var id = String(d.id || "").trim().toUpperCase();
+    for (var i = data.length - 1; i >= 1; i--) {
+      var r = {};
+      head.forEach(function (k, j) { r[k] = data[i][j]; });
+      var rowId = String(r.id).toUpperCase();
+      if (last10(r.phone) !== phone || (onlyId !== undefined && rowId !== String(onlyId).toUpperCase())) continue;
+      var stored = String(r.pin === undefined ? "" : r.pin);
+      if (stored ? pinMatches(stored, r.id, pin) : id !== "" && rowId === id) {
+        cache.remove("tries:" + phone);
+        return { sheet: sh, head: head, row: i + 1, record: r };
+      }
+    }
+    cache.put("tries:" + phone, String(tries + 1), 3600);
+    return null;
+  } finally {
+    lock.releaseLock();
+  }
+}
 function galleryRows(ss) {
   var sh = ss.getSheetByName("Gallery");
   return sh ? rows(sh) : [];

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import PageHeader from "../components/PageHeader";
 import { Button, Field, Section } from "../components/ui";
-import { get, hasApi, post } from "../lib/api";
+import { findProfile, hasApi, post } from "../lib/api";
 import { rid, safeColor, safeUrl } from "../lib/format";
 
 const CLOUDINARY_CLOUD = "xizrvwk1";
@@ -66,15 +66,22 @@ export default function JoinPage({ notify }) {
   const [error, setError] = useState("");
   const [submittedId, setSubmittedId] = useState("");
 
-  const [lookup, setLookup] = useState("");
+  const [lookupPhone, setLookupPhone] = useState("");
+  const [lookupPin, setLookupPin] = useState("");
+  const [lookupId, setLookupId] = useState("");
+  const [useId, setUseId] = useState(false); // for people who joined before PINs existed
+  const [auth, setAuth] = useState({ phone: "", pin: "" }); // what unlocked the loaded profile
+  const [hasPin, setHasPin] = useState(false);
+  const [pin, setPin] = useState("");
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupMsg, setLookupMsg] = useState("");
 
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-      if (saved?.phone) setLookup(String(saved.phone));
-      else if (saved?.id) setLookup(String(saved.id));
+      if (saved?.phone) setLookupPhone(String(saved.phone));
+      if (saved?.id) setLookupId(String(saved.id));
+      if (saved?.id && !saved.hasPin) setUseId(true);
     } catch { /* ignore */ }
   }, []);
 
@@ -87,18 +94,26 @@ export default function JoinPage({ notify }) {
 
   async function findMember(e) {
     e.preventDefault();
-    const q = String(lookup || "").trim();
-    if (!q) return;
+    const number = lookupPhone.trim();
+    if (!number) return;
     if (!hasApi) return setLookupMsg("Lookup works once the club sheet is connected.");
     setLookupBusy(true);
     setLookupMsg("");
     try {
-      const isCode = /^SSMC-|^DR-/i.test(q);
-      const param = isCode ? `id=${encodeURIComponent(q.toUpperCase())}` : `phone=${encodeURIComponent(q)}`;
-      const d = await get(`action=status&${param}`);
-      if (d.status === "unknown" || !d.record) {
-        setLookupMsg("No existing profile found for that WhatsApp number or ID.");
+      const secret = useId ? { id: lookupId.trim() } : { pin: lookupPin };
+      const d = await findProfile({ phone: number, ...secret });
+      if (d.status === "locked") {
+        setLookupMsg("Too many wrong tries. Please wait an hour, or ask a club admin.");
+      } else if (d.status === "unknown") {
+        setLookupMsg(useId
+          ? "That number and Application ID don’t match. If you have a PIN, use it instead."
+          : "That number and PIN don’t match. Check both, or ask a club admin to reset your PIN.");
+      } else if (!d.record) {
+        setLookupMsg("Couldn’t check right now. Try again in a moment.");
       } else {
+        setAuth({ phone: number, pin: useId ? "" : lookupPin });
+        setHasPin(Boolean(d.hasPin));
+        setPin("");
         const rec = d.record;
         setEditId(String(rec.id || ""));
         setName(String(rec.name || ""));
@@ -122,6 +137,8 @@ export default function JoinPage({ notify }) {
   async function submit(e) {
     e.preventDefault();
     setError("");
+
+    if (phone.replace(/\D/g, "").length < 10) return setError("Please enter your full 10-digit WhatsApp number.");
 
     for (let i = 0; i < rides.length; i++) {
       if (!String(rides[i].car || "").trim()) {
@@ -159,7 +176,9 @@ export default function JoinPage({ notify }) {
       if (editId) {
         const res = await post("updateApply", {
           id: editId,
-          phone: cleanPhone,
+          phone: auth.phone,
+          pin: auth.pin,
+          newPin: hasPin ? "" : pin,
           values: {
             name: cleanName,
             phone: cleanPhone,
@@ -171,7 +190,7 @@ export default function JoinPage({ notify }) {
         });
         ok = Boolean(res);
       } else {
-        ok = await post("apply", [appId, cleanName, cleanPhone, carSummary, "Chennai", modsSummary, photosJson]);
+        ok = await post("apply", [appId, cleanName, cleanPhone, carSummary, "Chennai", modsSummary, photosJson], { pin });
       }
 
       if (hasApi && !ok) {
@@ -179,10 +198,12 @@ export default function JoinPage({ notify }) {
       }
 
       try {
-        localStorage.setItem(STORE_KEY, JSON.stringify({ id: appId, phone: cleanPhone }));
+        localStorage.setItem(STORE_KEY, JSON.stringify({ id: appId, phone: cleanPhone, hasPin: true }));
       } catch { /* ignore */ }
 
       setSubmittedId(appId);
+      setAuth({ phone: cleanPhone, pin: hasPin ? auth.pin : pin });
+      setHasPin(true);
       setEditId(appId);
       setRides(uploadedRides.map((v) => ({ ...emptyRide(), ...v })));
       notify?.(editId ? "Profile updated and sent to admins for review." : `Application sent! Your ID is ${appId}`);
@@ -203,22 +224,38 @@ export default function JoinPage({ notify }) {
             Already applied or a member adding another car?
           </p>
           <p className="mt-1 text-sm text-mute">
-            Enter your WhatsApp phone number (or Application ID) anytime—even months later—to update your details or add more vehicles.
+            Enter your WhatsApp number and PIN anytime, even months later, to update your details or add more vehicles.
           </p>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
               <Field
-                label="WhatsApp Number or Application ID"
-                value={lookup}
-                onChange={(e) => setLookup(e.target.value)}
-                placeholder="e.g. 9876543210 or SSMC-XXXXXX"
-                maxLength="30"
+                label="WhatsApp Number" type="tel" required maxLength="20" placeholder="e.g. 9876543210"
+                value={lookupPhone} onChange={(e) => setLookupPhone(e.target.value)}
               />
+            </div>
+            <div className="flex-1">
+              {useId ? (
+                <Field
+                  key="id" label="Application ID" required maxLength="20" placeholder="SSMC-XXXXXX"
+                  value={lookupId} onChange={(e) => setLookupId(e.target.value)}
+                />
+              ) : (
+                <Field
+                  key="pin" label="4-digit PIN" type="password" required inputMode="numeric" pattern="[0-9]{4}" maxLength="4"
+                  autoComplete="off" value={lookupPin} onChange={(e) => setLookupPin(e.target.value)}
+                />
+              )}
             </div>
             <Button type="submit" disabled={lookupBusy}>
               {lookupBusy ? "Checking…" : "Load my profile"}
             </Button>
           </div>
+          <button
+            type="button" onClick={() => { setUseId(!useId); setLookupMsg(""); }}
+            className="mt-3 cursor-pointer text-sm text-mute underline hover:text-fg"
+          >
+            {useId ? "Use my PIN instead" : "Joined before PINs? Use your Application ID"}
+          </button>
           {lookupMsg && (
             <p
               role="status"
@@ -254,6 +291,15 @@ export default function JoinPage({ notify }) {
                 maxLength="20"
                 placeholder="e.g. +91 98765 43210"
               />
+              {!hasPin && (
+                <div>
+                  <Field
+                    label="Choose a 4-digit PIN" type="password" required inputMode="numeric" pattern="[0-9]{4}" maxLength="4"
+                    autoComplete="new-password" value={pin} onChange={(e) => setPin(e.target.value)}
+                  />
+                  <p className="mt-1.5 text-sm text-mute">You’ll use it with your number to edit your profile later.</p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -372,7 +418,7 @@ export default function JoinPage({ notify }) {
             <div role="status" className="rounded-sm border border-line bg-card p-5">
               <p className="font-display text-lg font-extrabold uppercase">Application Submitted</p>
               <p className="mt-1 text-sm text-mute">
-                Your Application ID is <strong className="text-fg">{submittedId}</strong>. Once approved by our admins, your vehicle(s) will appear in the Garage!
+                Your Application ID is <strong className="text-fg">{submittedId}</strong>. To edit your profile later, use your WhatsApp number and PIN. Once approved by our admins, your vehicle(s) will appear in the Garage!
               </p>
             </div>
           )}
