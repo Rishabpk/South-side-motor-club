@@ -7,8 +7,7 @@ export default function Footer() {
     <footer className="border-t border-line bg-[radial-gradient(50%_80%_at_0%_100%,rgba(229,50,45,.1),transparent_70%)]">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.5fr_1fr_1fr]">
         <div>
-          <p className="display text-2xl">SOUTHSIDE</p>
-          <p className="mt-1 text-[10px] font-bold tracking-[0.35em] text-brand">MOTOR CLUB</p>
+          <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="Southside Motor Club" width="1016" height="182" className="h-12 w-auto" />
           <p className="mt-5 max-w-xs text-mute">Drives, cruises and car meets. Bringing you the Chennai car culture.</p>
         </div>
         <nav aria-label="Footer">

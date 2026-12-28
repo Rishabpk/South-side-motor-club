@@ -7,10 +7,7 @@ export default function AdminApp() {
       <header className="sticky top-0 z-30 border-b border-line bg-bg/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
           <span className="flex items-center gap-3">
-            <span className="leading-none">
-              <span className="display block text-lg">SOUTHSIDE</span>
-              <span className="mt-1 block text-[9px] font-bold tracking-[0.35em] text-brand">MOTOR CLUB</span>
-            </span>
+            <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="Southside Motor Club" width="1016" height="182" className="h-8 w-auto" />
             <span className="rounded-full border border-line bg-card px-3 py-1 text-xs font-bold tracking-widest text-mute">ADMIN</span>
           </span>
           <a href="./" className="rounded-full border border-line px-4 py-2 text-sm font-semibold transition hover:border-brand">View website ↗</a>

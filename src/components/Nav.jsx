@@ -28,8 +28,7 @@ export default function Nav() {
     <header className={`sticky top-0 z-40 border-b transition-colors duration-300 ${bar}`}>
       <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between px-5">
         <a href="#/" onClick={close} className="leading-none">
-          <span className="display block text-xl">SOUTHSIDE</span>
-          <span className="mt-1 block text-[10px] font-bold tracking-[0.35em] text-brand">MOTOR CLUB</span>
+          <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="Southside Motor Club" width="1016" height="182" className="block h-9 w-auto" />
         </a>
 
         <nav className="hidden items-center gap-8 font-medium md:flex" aria-label="Main">
