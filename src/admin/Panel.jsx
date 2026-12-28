@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { Button, Field } from "../components/ui";
+import { Button, Field, Pill } from "../components/ui";
 import { adminCall } from "../lib/api";
 import { formValues, safeColor, safeUrl } from "../lib/format";
 import { MAX_VIDEO_MB, compress } from "../lib/image";
@@ -68,6 +68,13 @@ function GarageEditForm({ initial, onSave, onCancel }) {
   );
 }
 
+// Turns the raw state text into a friendly label and a colour.
+const prettyState = (s) =>
+  s.replace(/^status: —$/, "Pending").replace(/^status: /, "")
+    .replace(/^approved: yes$/, "Shown in garage").replace(/^approved: no$/, "Hidden").replace(/^approved: —$/, "Pending");
+const nice = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const stateTone = (s) => (/declined|hidden/i.test(s) ? "bad" : /approved|live|shown|paid/i.test(s) ? "good" : "wait");
+
 function Card({ row, panel, onAct, onSave, onRemove }) {
   const [note, setNote] = useState(row.message || "");
   const [busy, setBusy] = useState(false);
@@ -98,7 +105,7 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
 
   if (mode === "edit") {
     return (
-      <div className="border border-line bg-card p-4 md:col-span-2">
+      <div className="rounded-2xl border border-line bg-card p-5 md:col-span-2">
         <h3 className="font-display mb-4 text-xl font-extrabold">
           {panel.tab === "Garage" ? "Edit vehicle" : "Edit event"}
         </h3>
@@ -118,7 +125,7 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
     );
   }
   return (
-    <div className="border border-line bg-card p-4">
+    <div className="rounded-2xl border border-line bg-card p-5">
       {panel.tab === "Applications" && appVehicles.length > 0 ? (
         <div className="mb-3 space-y-3">
           {appVehicles.map((v, i) => (
@@ -138,7 +145,11 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
         image && <img src={image} alt="" loading="lazy" className="mb-3 aspect-video w-full object-cover" />
       )}
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <h4 className="font-display text-lg leading-tight font-extrabold [font-stretch:110%]">{row.title || row.name || row.car}</h4>
+        <span className="shrink-0"><Pill tone={stateTone(prettyState(state))}>{nice(prettyState(state))}</Pill></span>
+      </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
         {panel.fields.filter(([key]) => String(row[key] ?? "") !== "").map(([key, label]) => {
           const value = String(row[key] ?? "");
           return (
@@ -149,15 +160,14 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
           );
         })}
       </dl>
-      <p className="mt-3 font-bold">{state}</p>
-      {panel.note && <div className="mt-3"><Field label="Message to the applicant" value={note} onChange={(e) => setNote(e.target.value)} maxLength="200" /></div>}
+            {panel.note && <div className="mt-3"><Field label="Message to the applicant" value={note} onChange={(e) => setNote(e.target.value)} maxLength="200" /></div>}
       <div className="mt-3 flex flex-wrap gap-2">
         {panel.edit && <Button small disabled={busy} onClick={() => setMode("edit")}>Edit</Button>}
         {panel.actions.map((a) => <Button key={a.label} small disabled={busy} onClick={() => run(a)}>{a.label}</Button>)}
         {panel.remove && <Button small disabled={busy} onClick={() => setMode("confirm")}>Delete</Button>}
       </div>
       {mode === "confirm" && (
-        <div className="mt-3 border-t border-line pt-3">
+        <div className="mt-4 border-t border-line pt-4">
           <p className="font-bold">Delete “{row.title || row.car || row.name}” permanently? This can’t be undone.</p>
           <div className="mt-2 flex gap-2">
             <Button small fill disabled={busy} onClick={remove}>Yes, delete</Button>
@@ -173,6 +183,7 @@ export default function Panel({ panel, session, onLogout }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   const [published, setPublished] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
 
   const call = useCallback(async (body) => {
     try {
@@ -218,6 +229,7 @@ export default function Panel({ panel, session, onLogout }) {
   const publish = async (values, opts) => {
     if (!(await call({ op: "addEvent", values: await withMedia(values, opts) }))) return false;
     setPublished(true);
+    setFormOpen(false);
     load();
     return true;
   };
@@ -247,13 +259,23 @@ export default function Panel({ panel, session, onLogout }) {
   return (
     <div>
       {panel.add && (
-        <div className="mb-8 border border-line bg-card p-4">
-          <h3 className="font-display mb-4 text-xl font-extrabold">Publish an event</h3>
-          <EventForm submitLabel="Publish event" onSubmit={publish} />
+        <div className="mb-8 rounded-2xl border border-line bg-card">
+          <button
+            type="button" aria-expanded={formOpen} onClick={() => setFormOpen(!formOpen)}
+            className="flex w-full cursor-pointer items-center justify-between gap-3 p-5 text-left"
+          >
+            <span className="font-display text-xl font-extrabold">＋ Publish an event</span>
+            <span className="text-sm text-mute">{formOpen ? "Close" : "Add a meet or a drive"}</span>
+          </button>
+          {formOpen && (
+            <div className="border-t border-line p-5">
+              <EventForm submitLabel="Publish event" onSubmit={publish} />
+            </div>
+          )}
         </div>
       )}
       {published && (
-        <p role="status" className="mb-4 font-bold">
+        <p role="status" className="mb-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 font-bold text-emerald-400">
           Published. It’s live on the website now.{" "}
           <a href="./" target="_blank" rel="noopener" className="underline">View website ↗</a>
         </p>

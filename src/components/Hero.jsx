@@ -13,51 +13,46 @@ function HeroVideo({ src }) {
     v.play().catch(() => {});
   }, []);
   return (
-    <>
-      <video
-        ref={ref}
-        src={src}
-        className="absolute inset-0 -z-20 h-full w-full object-cover"
-        autoPlay
-        loop
-        muted
-        playsInline
-        preload="auto"
-        aria-hidden="true"
-      />
-      {/* Directional dark scrim so the white headline pops while keeping the video visible and fading cleanly into the page. */}
-      <div
-        className="absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--bg)_72%,transparent),color-mix(in_srgb,var(--bg)_65%,transparent)_55%,var(--bg))]"
-        aria-hidden="true"
-      />
-    </>
+    <video
+      ref={ref} src={src} className="absolute inset-0 -z-20 h-full w-full object-cover"
+      autoPlay loop muted playsInline preload="auto" aria-hidden="true"
+    />
   );
 }
 
+// Full-screen opening. It slides up under the sticky menu so the video fills the top of the page.
 export default function Hero() {
   const src = HERO_VIDEO && canPlay() ? `${import.meta.env.BASE_URL}${HERO_VIDEO}` : "";
   return (
-    <div className="relative isolate overflow-hidden">
-      {src && <HeroVideo src={src} />}
-      <div className="mx-auto max-w-6xl px-5 pt-8 md:pt-24">
-        <h1 className="display text-[clamp(2.3rem,10.6vw,9.2rem)] uppercase drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)]">
+    <div className="relative isolate -mt-[72px] flex min-h-[92svh] flex-col justify-end overflow-hidden pt-[72px]">
+      {src ? (
+        <HeroVideo src={src} />
+      ) : (
+        <div
+          className="absolute inset-0 -z-20 bg-[radial-gradient(70%_60%_at_75%_15%,rgba(229,50,45,.32),transparent_65%),radial-gradient(60%_50%_at_5%_95%,rgba(242,194,27,.14),transparent_65%)]"
+          aria-hidden="true"
+        />
+      )}
+      {/* Dark scrim: keeps the headline readable and melts the video into the page below. */}
+      <div
+        className="absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,rgba(11,11,13,.62),rgba(11,11,13,.3)_38%,rgba(11,11,13,.78)_82%,var(--bg))]"
+        aria-hidden="true"
+      />
+
+      <div className="mx-auto w-full max-w-6xl px-5 pt-16 pb-14 md:pb-24">
+        <p className="eyebrow mb-6">Chennai · Car culture</p>
+        <h1 className="display text-[clamp(2.3rem,10.6vw,8.4rem)] uppercase drop-shadow-[0_4px_30px_rgba(0,0,0,0.6)]">
           Southside
-          <small className="mt-2 block text-[.28em] font-semibold tracking-normal text-fg/80 [font-stretch:100%]">
-            Motor Club · Chennai
-          </small>
+          <span className="outline-text mt-1 block text-[.5em] tracking-[0.04em]">Motor Club</span>
         </h1>
-        <p className="my-8 max-w-xl text-xl text-fg/90 drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
+        <p className="mt-8 max-w-xl text-lg text-fg/90 md:text-xl">
           We bring you the Chennai car culture: early-morning drives, relaxed cruises and car meets with people who love their cars as much as you do.
         </p>
-        <div className="flex flex-wrap gap-3">
-          <Button as="a" fill href="#events">
-            {FEATURES.ticketing ? "Book an event" : "See events"}
-          </Button>
-          <Button as="a" href={INSTAGRAM} target="_blank" rel="noopener">
-            Follow on Instagram
-          </Button>
+        <div className="mt-9 flex flex-wrap gap-3">
+          <Button as="a" fill href="#events">{FEATURES.ticketing ? "Book an event" : "See events"}</Button>
+          <Button as="a" href="#/join">Join the club</Button>
+          <Button as="a" href={INSTAGRAM} target="_blank" rel="noopener" className="hidden sm:inline-flex">Instagram ↗</Button>
         </div>
-        <div className="road mt-12 md:mt-20" aria-hidden="true" />
       </div>
     </div>
   );

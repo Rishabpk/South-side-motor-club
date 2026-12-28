@@ -5,7 +5,7 @@ export const PANELS = [
   {
     tab: "Applications", label: "Applications", note: true, remove: true, status: ["status"],
     filter: (row) => !["approved", "declined"].includes(String(row.status || "").toLowerCase()),
-    fields: [["id", "ID"], ["name", "Name"], ["phone", "WhatsApp"], ["car", "Vehicles"], ["mods", "Builds"]],
+    fields: [["id", "ID"], ["phone", "WhatsApp"], ["car", "Vehicles"], ["mods", "Builds"]],
     actions: [
       { label: "Approve & Add to Garage", op: "approveApplication" },
       { label: "Decline", values: (note) => ({ status: "declined", message: note }) },
@@ -13,7 +13,7 @@ export const PANELS = [
   },
   {
     tab: "Garage", label: "Garage", edit: true, remove: true, status: ["approved"],
-    fields: [["car", "Vehicle"], ["owner", "Owner"], ["note", "Modifications"]],
+    fields: [["owner", "Owner"], ["note", "Modifications"]],
     actions: [
       { label: "Show in Garage", values: () => ({ approved: "yes" }) },
       { label: "Hide", values: () => ({ approved: "no" }) },
@@ -22,7 +22,7 @@ export const PANELS = [
   {
     tab: "Events", label: "Events", status: [], add: true, edit: true, remove: true,
     statusText: (row) => (row.show === "no" ? "Hidden from website" : "Live on website"),
-    fields: [["kind", "Type"], ["title", "Title"], ["when", "When"], ["where", "Place"], ["area", "Area"], ["start_name", "Start"], ["end_name", "End"]],
+    fields: [["kind", "Type"], ["when", "When"], ["where", "Place"], ["area", "Area"], ["start_name", "Start"], ["end_name", "End"]],
     groups: [["Meet", "Meets"], ["Drive", "Drives"]], groupOf: (row) => eventType(row.kind),
     actions: [
       { label: "Show", values: () => ({ show: "yes" }) },
