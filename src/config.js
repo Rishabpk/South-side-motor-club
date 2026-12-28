@@ -4,6 +4,8 @@ export const ADMIN_URL = import.meta.env.VITE_ADMIN_URL ?? "";
 
 // Background video for the hero. Put the file in /public and set its name, e.g. VITE_HERO_VIDEO=hero.mp4. Set it empty to turn the video off.
 export const HERO_VIDEO = import.meta.env.VITE_HERO_VIDEO ?? "hero.mp4";
+// Members who forget their PIN message this number. It is public. Country code first, digits only.
+export const ADMIN_WHATSAPP = "919962646586";
 export const INSTAGRAM = "https://www.instagram.com/southsidemotorclub";
 
 // Optional features.

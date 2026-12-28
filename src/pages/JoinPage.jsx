@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import PageHeader from "../components/PageHeader";
 import { Button, Field, Section } from "../components/ui";
+import { ADMIN_WHATSAPP } from "../config";
 import { findProfile, hasApi, post } from "../lib/api";
 import { rid, safeColor, safeUrl } from "../lib/format";
 
@@ -68,8 +69,6 @@ export default function JoinPage({ notify }) {
 
   const [lookupPhone, setLookupPhone] = useState("");
   const [lookupPin, setLookupPin] = useState("");
-  const [lookupId, setLookupId] = useState("");
-  const [useId, setUseId] = useState(false); // for people who joined before PINs existed
   const [auth, setAuth] = useState({ phone: "", pin: "" }); // what unlocked the loaded profile
   const [hasPin, setHasPin] = useState(false);
   const [pin, setPin] = useState("");
@@ -80,8 +79,6 @@ export default function JoinPage({ notify }) {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
       if (saved?.phone) setLookupPhone(String(saved.phone));
-      if (saved?.id) setLookupId(String(saved.id));
-      if (saved?.id && !saved.hasPin) setUseId(true);
     } catch { /* ignore */ }
   }, []);
 
@@ -100,18 +97,15 @@ export default function JoinPage({ notify }) {
     setLookupBusy(true);
     setLookupMsg("");
     try {
-      const secret = useId ? { id: lookupId.trim() } : { pin: lookupPin };
-      const d = await findProfile({ phone: number, ...secret });
+      const d = await findProfile({ phone: number, pin: lookupPin });
       if (d.status === "locked") {
         setLookupMsg("Too many wrong tries. Please wait an hour, or ask a club admin.");
       } else if (d.status === "unknown") {
-        setLookupMsg(useId
-          ? "That number and Application ID don’t match. If you have a PIN, use it instead."
-          : "That number and PIN don’t match. Check both, or ask a club admin to reset your PIN.");
+        setLookupMsg("That number and PIN don’t match. Check both, or tap “Forgot PIN?”.");
       } else if (!d.record) {
         setLookupMsg("Couldn’t check right now. Try again in a moment.");
       } else {
-        setAuth({ phone: number, pin: useId ? "" : lookupPin });
+        setAuth({ phone: number, pin: lookupPin });
         setHasPin(Boolean(d.hasPin));
         setPin("");
         const rec = d.record;
@@ -234,28 +228,21 @@ export default function JoinPage({ notify }) {
               />
             </div>
             <div className="flex-1">
-              {useId ? (
-                <Field
-                  key="id" label="Application ID" required maxLength="20" placeholder="SSMC-XXXXXX"
-                  value={lookupId} onChange={(e) => setLookupId(e.target.value)}
-                />
-              ) : (
-                <Field
-                  key="pin" label="4-digit PIN" type="password" required inputMode="numeric" pattern="[0-9]{4}" maxLength="4"
-                  autoComplete="off" value={lookupPin} onChange={(e) => setLookupPin(e.target.value)}
-                />
-              )}
+              <Field
+                label="4-digit PIN" type="password" required inputMode="numeric" pattern="[0-9]{4}" maxLength="4"
+                autoComplete="off" value={lookupPin} onChange={(e) => setLookupPin(e.target.value)}
+              />
             </div>
             <Button type="submit" disabled={lookupBusy}>
               {lookupBusy ? "Checking…" : "Load my profile"}
             </Button>
           </div>
-          <button
-            type="button" onClick={() => { setUseId(!useId); setLookupMsg(""); }}
-            className="mt-3 cursor-pointer text-sm text-mute underline hover:text-fg"
+          <a
+            href={`https://wa.me/${ADMIN_WHATSAPP}?text=${encodeURIComponent("Hi, I forgot my Southside profile PIN. My name is ")}`}
+            target="_blank" rel="noopener" className="mt-3 inline-block text-sm text-mute underline hover:text-fg"
           >
-            {useId ? "Use my PIN instead" : "Joined before PINs? Use your Application ID"}
-          </button>
+            Forgot PIN? Message the admin on WhatsApp
+          </a>
           {lookupMsg && (
             <p
               role="status"
