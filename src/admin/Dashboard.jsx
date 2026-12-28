@@ -3,6 +3,7 @@ import { Button } from "../components/ui";
 import { ADMIN_URL, FEATURES } from "../config";
 import { adminCall } from "../lib/api";
 import { safeUrl } from "../lib/format";
+import GalleryPanel from "./GalleryPanel";
 import HeroPanel from "./HeroPanel";
 import Panel from "./Panel";
 import { PANELS } from "./panels";
@@ -69,6 +70,7 @@ export default function Dashboard({ session, onLogout }) {
       </div>
       {tab === "Hero"
         ? <HeroPanel session={session} onLogout={onLogout} />
+        : tab === "Gallery" ? <GalleryPanel session={session} onLogout={onLogout} />
         : <Panel key={tab} panel={tabs.find((p) => p.tab === tab)} session={session} onLogout={onLogout} />}
     </div>
   );

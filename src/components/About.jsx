@@ -12,6 +12,7 @@ const Flag = () => (
   </svg>
 );
 const ICONS = [Road, Flag];
+const GALLERIES = ["#/drives", "#/meets"]; // same order as ABOUT
 
 export default function About() {
   return (
@@ -28,8 +29,8 @@ export default function About() {
             const Icon = ICONS[i % ICONS.length];
             return (
               <Reveal
-                key={item.title} delay={i * 120}
-                className="group rounded-2xl border border-line bg-card p-7 transition duration-300 hover:-translate-y-1 hover:border-brand/60 md:p-8"
+                as="a" href={GALLERIES[i]} key={item.title} delay={i * 120}
+                className="group block rounded-2xl border border-line bg-card p-7 transition duration-300 hover:-translate-y-1 hover:border-brand/60 md:p-8"
               >
                 <div className="flex items-start justify-between gap-4">
                   <span className="grid h-14 w-14 place-items-center rounded-xl bg-brand/15 text-brand transition group-hover:bg-brand group-hover:text-white">
@@ -39,6 +40,7 @@ export default function About() {
                 </div>
                 <h3 className="font-display mt-6 text-2xl font-extrabold [font-stretch:110%]">{item.title}</h3>
                 <p className="mt-3 text-mute">{item.text}</p>
+                <p className="mt-5 text-sm font-bold text-brand">View photos <span className="inline-block transition group-hover:translate-x-1">→</span></p>
               </Reveal>
             );
           })}

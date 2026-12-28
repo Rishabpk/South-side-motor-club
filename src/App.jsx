@@ -5,11 +5,12 @@ import Toast from "./components/Toast";
 import { useRoute } from "./hooks/useRoute";
 import { useToast } from "./hooks/useToast";
 import EventPage from "./pages/EventPage";
+import GalleryPage from "./pages/GalleryPage";
 import GaragePage from "./pages/GaragePage";
 import Home from "./pages/Home";
 import JoinPage from "./pages/JoinPage";
 
-const PAGES = { garage: GaragePage, event: EventPage, join: JoinPage };
+const PAGES = { garage: GaragePage, event: EventPage, join: JoinPage, drives: GalleryPage, meets: GalleryPage };
 
 export default function App() {
   const { name, param } = useRoute();
@@ -27,7 +28,7 @@ export default function App() {
     <>
       <Nav />
       <main>
-        <Page notify={notify} param={param} />
+        <Page notify={notify} name={name} param={param} />
       </main>
       <Footer />
       <Toast message={message} />

@@ -30,6 +30,7 @@ export const PANELS = [
     ],
   },
   { tab: "Hero", label: "Hero Video" }, // not a list: shown by HeroPanel.jsx
+  { tab: "Gallery", label: "Gallery" }, // shown by GalleryPanel.jsx
   {
     tab: "Bookings", label: "Bookings", ticketing: true, status: ["paid", "checked_in"],
     fields: [["code", "Code"], ["event", "Event"], ["tickets", "Tickets"], ["name", "Name"], ["phone", "Phone"], ["total", "Total"]],

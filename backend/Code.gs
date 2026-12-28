@@ -6,6 +6,7 @@
 //   Garage:       time | car | owner | color | note | approved | image
 //   Bookings:     time | code | event | tickets | name | phone | total | paid | checked_in
 //   Settings:     key | value   (made automatically the first time you change the hero video)
+//   Gallery:      time | type | album | date | image   (made automatically with the first photo upload)
 //
 // After pasting this file, use Deploy > Manage deployments > Edit > New version.
 
@@ -57,6 +58,9 @@ function doGet(e) {
     return json(rows(ss.getSheetByName("Events")).filter(function (r) { return String(r.show).toLowerCase() !== "no"; }));
   }
   if (action === "hero") return json({ url: getSetting(ss, "heroVideo") });
+  if (action === "gallery") {
+    return json(galleryRows(ss).map(function (r) { return { type: r.type, album: r.album, date: r.date, image: r.image }; }));
+  }
   if (action === "garage") {
     return json(rows(ss.getSheetByName("Garage")).filter(function (r) {
       return String(r.approved).toLowerCase() === "yes";
@@ -93,6 +97,31 @@ function admin(d) {
     if (hero && hero.indexOf("https://res.cloudinary.com/") !== 0) return json({ error: "bad url" });
     setSetting(ss, "heroVideo", hero);
     audit(ss, d, "hero video " + (hero || "reset"));
+    return json({ ok: true });
+  }
+  if (d.op === "listPhotos") return json({ ok: true, rows: galleryRows(ss) });
+
+  if (d.op === "addPhotos") {
+    var urls = (Array.isArray(d.urls) ? d.urls : []).filter(function (u) { return String(u).indexOf("https://res.cloudinary.com/") === 0; });
+    var album = String(d.album || "").trim().slice(0, 80);
+    if (!urls.length || !album || !/^\d{4}-\d\d-\d\d$/.test(d.date) || (d.kind !== "Drive" && d.kind !== "Meet")) return json({ error: "bad photos" });
+    var gal = ss.getSheetByName("Gallery");
+    if (!gal) { gal = ss.insertSheet("Gallery"); gal.appendRow(["time", "type", "album", "date", "image"]); }
+    // The leading ' keeps names like "20 Dec" and the date as plain text in the sheet.
+    urls.forEach(function (u) { gal.appendRow([new Date(), d.kind, "'" + album, "'" + d.date, u]); });
+    audit(ss, d, urls.length + " photos to " + album);
+    return json({ ok: true });
+  }
+
+  if (d.op === "deletePhotos") {
+    var pSh = ss.getSheetByName("Gallery");
+    var gone = Array.isArray(d.urls) ? d.urls : [];
+    if (pSh) {
+      var all = pSh.getDataRange().getValues();
+      var img = all[0].indexOf("image");
+      for (var p = all.length - 1; p >= 1; p--) if (gone.indexOf(all[p][img]) > -1) pSh.deleteRow(p + 1);
+    }
+    audit(ss, d, "removed " + gone.length + " photos");
     return json({ ok: true });
   }
   if (d.op === "uploadImage" || d.op === "uploadMedia") {
@@ -255,6 +284,10 @@ function audit(ss, d, what) {
 }
 
 // ---------- helpers ----------
+function galleryRows(ss) {
+  var sh = ss.getSheetByName("Gallery");
+  return sh ? rows(sh) : [];
+}
 function getSetting(ss, key) {
   var sh = ss.getSheetByName("Settings");
   if (!sh) return "";
