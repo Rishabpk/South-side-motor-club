@@ -31,6 +31,8 @@ Set `VITE_TICKETING=true` and rebuild. Add the `Bookings` tab to the sheet. A Bo
 Put a short clip in `public/hero.mp4`. Set `VITE_HERO_VIDEO=` (empty) to switch it off.
 Keep it light: 10 to 20 seconds, 720p, no audio, under about 4 MB.
 
+To change it without rebuilding: `/admin` > Hero Video > upload an MP4 or WebM. `public/hero.mp4` stays as the default.
+
 ## Where to change things
 - Club text, links: `src/config.js`
 - Colours: tokens at the top of `src/index.css`

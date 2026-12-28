@@ -9,7 +9,7 @@ import EventForm from "./EventForm";
 const CLOUDINARY_CLOUD = "xizrvwk1";
 const CLOUDINARY_PRESET = "southside_videos";
 
-async function uploadToCloudinary(file, resourceType = "video") {
+export async function uploadToCloudinary(file, resourceType = "video") {
   const body = new FormData();
   body.append("file", file);
   body.append("upload_preset", CLOUDINARY_PRESET);

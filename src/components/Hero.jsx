@@ -1,5 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FEATURES, HERO_VIDEO, INSTAGRAM } from "../config";
+import { get, hasApi } from "../lib/api";
+import { safeUrl } from "../lib/format";
 import { Button } from "./ui";
 
 const canPlay = () => !navigator.connection?.saveData;
@@ -20,13 +22,39 @@ function HeroVideo({ src }) {
   );
 }
 
+const BUILT_IN = HERO_VIDEO ? `${import.meta.env.BASE_URL}${HERO_VIDEO}` : "";
+const SAVED = "ssmc-hero";
+
+// The video chosen in Admin, else the built-in one. The last answer is remembered so repeat visits start at once;
+// a first visit shows the plain background until the sheet answers, so the old video never flashes up.
+function useHeroVideo() {
+  const [src, setSrc] = useState(() => {
+    if (!hasApi) return BUILT_IN;
+    try { return localStorage.getItem(SAVED) ?? ""; } catch { return ""; }
+  });
+  useEffect(() => {
+    if (!hasApi) return;
+    let live = true;
+    get("action=hero")
+      .then((r) => {
+        const next = safeUrl(r?.url) || BUILT_IN;
+        try { localStorage.setItem(SAVED, next); } catch { /* storage unavailable */ }
+        if (live) setSrc(next);
+      })
+      .catch(() => { if (live) setSrc((prev) => prev || BUILT_IN); });
+    return () => { live = false; };
+  }, []);
+  return src;
+}
+
 // Full-screen opening. It slides up under the sticky menu so the video fills the top of the page.
 export default function Hero() {
-  const src = HERO_VIDEO && canPlay() ? `${import.meta.env.BASE_URL}${HERO_VIDEO}` : "";
+  const video = useHeroVideo();
+  const src = canPlay() ? video : "";
   return (
     <div className="relative isolate -mt-[72px] flex min-h-[92svh] flex-col justify-end overflow-hidden pt-[72px]">
       {src ? (
-        <HeroVideo src={src} />
+        <HeroVideo key={src} src={src} />
       ) : (
         <div
           className="absolute inset-0 -z-20 bg-[radial-gradient(70%_60%_at_75%_15%,rgba(229,50,45,.32),transparent_65%),radial-gradient(60%_50%_at_5%_95%,rgba(242,194,27,.14),transparent_65%)]"

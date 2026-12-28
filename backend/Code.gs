@@ -5,6 +5,7 @@
 //   Applications: time | id | name | phone | car | area | mods | photos | status | message
 //   Garage:       time | car | owner | color | note | approved | image
 //   Bookings:     time | code | event | tickets | name | phone | total | paid | checked_in
+//   Settings:     key | value   (made automatically the first time you change the hero video)
 //
 // After pasting this file, use Deploy > Manage deployments > Edit > New version.
 
@@ -55,6 +56,7 @@ function doGet(e) {
   if (action === "events") {
     return json(rows(ss.getSheetByName("Events")).filter(function (r) { return String(r.show).toLowerCase() !== "no"; }));
   }
+  if (action === "hero") return json({ url: getSetting(ss, "heroVideo") });
   if (action === "garage") {
     return json(rows(ss.getSheetByName("Garage")).filter(function (r) {
       return String(r.approved).toLowerCase() === "yes";
@@ -86,6 +88,13 @@ function admin(d) {
   if (d.op === "login") return json({ ok: true });
 
   var ss = SpreadsheetApp.getActive();
+  if (d.op === "setHero") {
+    var hero = String(d.url || ""); // empty = back to the video built into the website
+    if (hero && hero.indexOf("https://res.cloudinary.com/") !== 0) return json({ error: "bad url" });
+    setSetting(ss, "heroVideo", hero);
+    audit(ss, d, "hero video " + (hero || "reset"));
+    return json({ ok: true });
+  }
   if (d.op === "uploadImage" || d.op === "uploadMedia") {
     var m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(String(d.data || ""));
     if (!m || m[2].length > 4000000) return json({ error: "bad image" });
@@ -246,6 +255,20 @@ function audit(ss, d, what) {
 }
 
 // ---------- helpers ----------
+function getSetting(ss, key) {
+  var sh = ss.getSheetByName("Settings");
+  if (!sh) return "";
+  var hit = sh.getDataRange().getValues().filter(function (r) { return r[0] === key; })[0];
+  return hit ? String(hit[1]) : "";
+}
+function setSetting(ss, key, value) {
+  var sh = ss.getSheetByName("Settings");
+  if (!sh) { sh = ss.insertSheet("Settings"); sh.appendRow(["key", "value"]); }
+  var keys = sh.getDataRange().getValues().map(function (r) { return r[0]; });
+  var i = keys.indexOf(key);
+  if (i > -1) sh.getRange(i + 1, 2).setValue(value);
+  else sh.appendRow([key, value]);
+}
 function clean(v) {
   v = String(v == null ? "" : v).slice(0, 5000);
   return /^[=+\-@]/.test(v) ? "'" + v : v;
