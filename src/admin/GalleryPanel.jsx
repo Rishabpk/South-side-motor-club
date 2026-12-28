@@ -31,17 +31,13 @@ export default function GalleryPanel({ session, onLogout }) {
   const existing = albums?.filter((a) => a.type === kind) ?? [];
   const chosen = existing.find((a) => a.id === pick);
 
-  async function submit(e) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const files = [...form.elements.photos.files];
-    const album = chosen ? chosen.name : form.elements.album.value.trim();
-    const date = chosen ? chosen.date : form.elements.date.value;
-    if (!album) return setError("Give the event a name.");
+  // Shrinks and uploads the chosen files, then adds them to one event. Returns true if any were added.
+  async function addPhotos(files, { type, name, date }) {
     setError("");
     setDone("");
     const urls = [];
     let failed = "";
+    let added = false;
     for (const [i, file] of files.entries()) {
       setProgress(`Uploading ${i + 1} of ${files.length}…`);
       try { urls.push(await uploadToCloudinary(await compress(file, 2000, 0.85), "image")); }
@@ -49,10 +45,9 @@ export default function GalleryPanel({ session, onLogout }) {
     }
     try {
       if (urls.length) {
-        await call({ op: "addPhotos", kind, album, date, urls });
-        setDone(`${photoCount(urls.length)} added to “${album}”.`);
-        form.reset();
-        setPick("");
+        await call({ op: "addPhotos", kind: type, album: name, date, urls });
+        added = true;
+        setDone(`${photoCount(urls.length)} added to “${name}”.`);
         await load();
       }
       if (failed) setError(`Couldn’t upload: ${failed}. Use JPG or PNG photos.`);
@@ -60,6 +55,19 @@ export default function GalleryPanel({ session, onLogout }) {
       setError(err.message);
     }
     setProgress("");
+    return added;
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const name = chosen ? chosen.name : form.elements.album.value.trim();
+    const date = chosen ? chosen.date : form.elements.date.value;
+    if (!name) return setError("Give the event a name.");
+    if (await addPhotos([...form.elements.photos.files], { type: kind, name, date })) {
+      form.reset();
+      setPick("");
+    }
   }
 
   async function remove(urls, question) {
@@ -96,15 +104,32 @@ export default function GalleryPanel({ session, onLogout }) {
         </div>
       </form>
 
-      {error && <p role="alert" className="mb-4 font-bold text-brand">{error}</p>}
-      {done && <p role="status" className="mb-4 font-bold text-emerald-400">{done}</p>}
+      {/* Stays in view, so it can be read after adding photos to an event further down. */}
+      <div className="sticky top-20 z-10">
+        {progress && <p className="mb-4 rounded-xl border border-line bg-card px-4 py-3 font-bold">{progress}</p>}
+        {error && <p role="alert" className="mb-4 rounded-xl border border-line bg-card px-4 py-3 font-bold text-brand">{error}</p>}
+        {done && <p role="status" className="mb-4 rounded-xl border border-line bg-card px-4 py-3 font-bold text-emerald-400">{done}</p>}
+      </div>
       {!albums && !error && <p className="text-mute">Loading…</p>}
       {albums?.length === 0 && <p className="text-mute">No photos yet.</p>}
       {albums?.map((a) => (
         <div key={a.id} className="mb-5 rounded-2xl border border-line bg-card p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <p className="font-bold">{a.name} <span className="font-normal text-mute">· {a.type} · {prettyDate(a.date)} · {photoCount(a.photos.length)}</span></p>
-            <Button small onClick={() => remove(a.photos, `Delete the whole event “${a.name}” and its ${photoCount(a.photos.length)}?`)}>Delete event</Button>
+            <span className="flex flex-wrap gap-2">
+              <Button as="label" small className={`focus-within:border-fg ${progress ? "pointer-events-none opacity-50" : ""}`}>
+                ＋ Add photos
+                <input
+                  type="file" accept="image/*" multiple className="sr-only" disabled={Boolean(progress)} aria-label={`Add photos to ${a.name}`}
+                  onChange={async (e) => {
+                    const input = e.target;
+                    if (input.files.length) await addPhotos([...input.files], a);
+                    input.value = "";
+                  }}
+                />
+              </Button>
+              <Button small onClick={() => remove(a.photos, `Delete the whole event “${a.name}” and its ${photoCount(a.photos.length)}?`)}>Delete event</Button>
+            </span>
           </div>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {a.photos.map((p, i) => (
