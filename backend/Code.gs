@@ -4,7 +4,7 @@
 //   Events:       title | kind | when | where | price | url | show | image | video | description
 //   Applications: time | id | name | phone | car | area | mods | photos | status | message | pin (added automatically)
 //   Forgotten PIN: type a new 4-digit number in that member's pin cell.
-//   Garage:       time | car | owner | color | note | approved | image
+//   Garage:       time | car | owner | color | note | approved | image | app (added automatically)
 //   Bookings:     time | code | event | tickets | name | phone | total | paid | checked_in
 //   Settings:     key | value   (made automatically the first time you change the hero video)
 //   Gallery:      time | type | album | date | image   (made automatically with the first photo upload)
@@ -210,21 +210,27 @@ function admin(d) {
 
     var gSh = ss.getSheetByName("Garage");
     var gHead = gSh.getRange(1, 1, 1, gSh.getLastColumn()).getValues()[0].map(String);
-    var gData = gSh.getDataRange().getValues();
     var rides = Array.isArray(d.rides) ? d.rides : [];
+    // Each garage row remembers its application, so an edited profile replaces its cars instead of adding copies.
+    var appId = String(sh.getRange(aRow, head.indexOf("id") + 1).getValue());
+    if (gHead.indexOf("app") < 0) {
+      gSh.getRange(1, gHead.length + 1).setValue("app");
+      gHead.push("app");
+    }
+    var gData = gSh.getDataRange().getValues();
+    var same = function (a, b) { return String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase(); };
+    var mine = []; // sheet row numbers already belonging to this member
+    for (var i = 1; i < gData.length; i++) {
+      var g = {};
+      gHead.forEach(function (k, j) { g[k] = gData[i][j]; });
+      // Rows added before this link existed are recognised by their photo, or by car and owner name.
+      var old = !g.app && rides.some(function (r) {
+        return (r.image && r.image === g.image) || (same(r.car, g.car) && same(r.owner, g.owner));
+      });
+      if ((appId && String(g.app) === appId) || old) mine.push(i + 1);
+    }
 
-    rides.forEach(function (ride) {
-      var existingRow = -1;
-      var carIdx = gHead.indexOf("car");
-      var ownerIdx = gHead.indexOf("owner");
-      for (var i = 1; i < gData.length; i++) {
-        if (carIdx > -1 && ownerIdx > -1 &&
-            String(gData[i][carIdx]).toLowerCase() === String(ride.car || "").toLowerCase() &&
-            String(gData[i][ownerIdx]).toLowerCase() === String(ride.owner || "").toLowerCase()) {
-          existingRow = i + 1;
-          break;
-        }
-      }
+    rides.forEach(function (ride, n) {
       var rowObj = {
         time: new Date(),
         car: clean(ride.car),
@@ -232,16 +238,19 @@ function admin(d) {
         color: clean(ride.color || "#c9231f"),
         note: clean(ride.note || ""),
         approved: "yes",
-        image: clean(ride.image || "")
+        image: clean(ride.image || ""),
+        app: appId
       };
-      if (existingRow > -1) {
+      if (n < mine.length) {
         gHead.forEach(function (colName, cIdx) {
-          if (rowObj[colName] !== undefined) gSh.getRange(existingRow, cIdx + 1).setValue(rowObj[colName]);
+          if (rowObj[colName] !== undefined) gSh.getRange(mine[n], cIdx + 1).setValue(rowObj[colName]);
         });
       } else {
         gSh.appendRow(gHead.map(function (colName) { return rowObj[colName] !== undefined ? rowObj[colName] : ""; }));
       }
     });
+    // Cars the member removed (or old copies) leave the garage. Bottom up, so row numbers stay right.
+    for (var x = mine.length - 1; rides.length && x >= rides.length; x--) gSh.deleteRow(mine[x]);
     audit(ss, d, "approve row " + aRow);
     return json({ ok: true });
   }

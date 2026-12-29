@@ -17,12 +17,7 @@ export default function AdminPage() {
   if (!session) return <Section><Login onLogin={save} /></Section>;
 
   return (
-    <Section className="!py-10 md:!py-14">
-      <p className="eyebrow mb-3">Admin</p>
-      <h1 className="font-display text-[clamp(1.9rem,5vw,3rem)] leading-none font-extrabold uppercase [font-stretch:115%]">
-        Hello, {session.name}
-      </h1>
-      <p className="mt-3 mb-8 max-w-xl text-mute">Changes made here go live on the website straight away.</p>
+    <Section className="!pt-5 !pb-28 md:!pt-8 lg:!pb-16">
       <Dashboard session={session} onLogout={() => save(null)} />
     </Section>
   );

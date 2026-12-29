@@ -115,8 +115,11 @@ export default function GalleryPanel({ session, onLogout }) {
       {albums?.map((a) => (
         <div key={a.id} className="mb-5 rounded-2xl border border-line bg-card p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="font-bold">{a.name} <span className="font-normal text-mute">· {a.type} · {prettyDate(a.date)} · {photoCount(a.photos.length)}</span></p>
-            <span className="flex flex-wrap gap-2">
+            <div className="min-w-0">
+              <p className="font-bold break-words">{a.name}</p>
+              <p className="text-sm text-mute">{a.type} · {prettyDate(a.date)} · {photoCount(a.photos.length)}</p>
+            </div>
+            <span className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
               <Button as="label" small className={`focus-within:border-fg ${progress ? "pointer-events-none opacity-50" : ""}`}>
                 ＋ Add photos
                 <input
@@ -131,7 +134,7 @@ export default function GalleryPanel({ session, onLogout }) {
               <Button small onClick={() => remove(a.photos, `Delete the whole event “${a.name}” and its ${photoCount(a.photos.length)}?`)}>Delete event</Button>
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
             {a.photos.map((p, i) => (
               <div key={p} className="relative">
                 <img src={sized(p, 300)} alt="" loading="lazy" className="aspect-square w-full rounded-lg object-cover" />

@@ -103,8 +103,8 @@ export default function GaragePage() {
     <Section className="!pt-10">
       <PageHeader title="The member garage">The cars and bikes of Southside Motor Club, and the people who drive them.</PageHeader>
 
-      <div className="mb-10 flex flex-wrap items-center justify-between gap-5 border-y border-line py-5">
-        <dl className="flex gap-10">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-y border-line py-4 md:mb-10 md:py-5">
+        <dl className="flex gap-5 md:gap-10">
           {[["Members", rides && members.length], ["Vehicles", rides?.length]].map(([label, value]) => (
             <div key={label} className="flex flex-col-reverse">
               <dt className="text-xs font-bold tracking-[0.2em] text-mute uppercase">{label}</dt>
@@ -112,7 +112,7 @@ export default function GaragePage() {
             </div>
           ))}
         </dl>
-        <Button as="a" fill href="#/join">Add your ride →</Button>
+        <Button as="a" fill small href="#/join" className="shrink-0">Add your ride →</Button>
       </div>
 
       {rides === null && (

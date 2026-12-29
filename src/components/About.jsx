@@ -20,7 +20,7 @@ export default function About() {
       <div className="grid gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
         <Reveal>
           <H2 eyebrow="Who we are">What we do</H2>
-          <p className="max-w-md text-lg text-mute">
+          <p className="max-w-md text-base text-mute md:text-lg">
             Southside is a Chennai community for people who love cars. We turn up, roll out together and keep the city’s car culture alive.
           </p>
         </Reveal>
@@ -30,17 +30,17 @@ export default function About() {
             return (
               <Reveal
                 as="a" href={GALLERIES[i]} key={item.title} delay={i * 120}
-                className="group block rounded-2xl border border-line bg-card p-7 transition duration-300 hover:-translate-y-1 hover:border-brand/60 md:p-8"
+                className="group block rounded-2xl border border-line bg-card p-5 transition duration-300 hover:-translate-y-1 hover:border-brand/60 md:p-8"
               >
                 <div className="flex items-start justify-between gap-4">
-                  <span className="grid h-14 w-14 place-items-center rounded-xl bg-brand/15 text-brand transition group-hover:bg-brand group-hover:text-white">
+                  <span className="grid h-11 w-11 place-items-center md:h-14 md:w-14 rounded-xl bg-brand/15 text-brand transition group-hover:bg-brand group-hover:text-white">
                     <Icon />
                   </span>
-                  <span className="display outline-text text-5xl opacity-40 [-webkit-text-stroke-width:1.5px]">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="display outline-text text-3xl opacity-40 md:text-5xl [-webkit-text-stroke-width:1.5px]">{String(i + 1).padStart(2, "0")}</span>
                 </div>
-                <h3 className="font-display mt-6 text-2xl font-extrabold [font-stretch:110%]">{item.title}</h3>
-                <p className="mt-3 text-mute">{item.text}</p>
-                <p className="mt-5 text-sm font-bold text-brand">View photos <span className="inline-block transition group-hover:translate-x-1">→</span></p>
+                <h3 className="font-display mt-4 text-xl md:mt-6 md:text-2xl font-extrabold [font-stretch:110%]">{item.title}</h3>
+                <p className="mt-2 text-base text-mute md:mt-3 md:text-[1.05rem]">{item.text}</p>
+                <p className="mt-4 text-sm font-bold text-brand">View photos <span className="inline-block transition group-hover:translate-x-1">→</span></p>
               </Reveal>
             );
           })}

@@ -127,7 +127,7 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
   return (
     <div className="rounded-2xl border border-line bg-card p-5">
       {panel.tab === "Applications" && appVehicles.length > 0 ? (
-        <div className="mb-3 space-y-3">
+        <div className={`mb-3 grid gap-2 ${appVehicles.length > 1 ? "grid-cols-2" : ""}`}>
           {appVehicles.map((v, i) => (
             <div key={i} className="overflow-hidden border border-line bg-bg">
               {safeUrl(v.image) && (
@@ -150,7 +150,7 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
         <span className="shrink-0"><Pill tone={stateTone(prettyState(state))}>{nice(prettyState(state))}</Pill></span>
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-        {panel.fields.filter(([key]) => String(row[key] ?? "") !== "").map(([key, label]) => {
+        {panel.fields.filter(([key]) => String(row[key] ?? "") !== "" && !(appVehicles.length && (key === "car" || key === "mods"))).map(([key, label]) => {
           const value = String(row[key] ?? "");
           return (
             <Fragment key={key}>
@@ -161,9 +161,9 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
         })}
       </dl>
             {panel.note && <div className="mt-3"><Field label="Message to the applicant" value={note} onChange={(e) => setNote(e.target.value)} maxLength="200" /></div>}
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {panel.edit && <Button small disabled={busy} onClick={() => setMode("edit")}>Edit</Button>}
-        {panel.actions.map((a) => <Button key={a.label} small disabled={busy} onClick={() => run(a)}>{a.label}</Button>)}
+        {panel.actions.filter((a) => !a.when || a.when(row)).map((a) => <Button key={a.label} small disabled={busy} onClick={() => run(a)}>{a.label}</Button>)}
         {panel.remove && <Button small disabled={busy} onClick={() => setMode("confirm")}>Delete</Button>}
       </div>
       {mode === "confirm" && (
@@ -262,7 +262,7 @@ export default function Panel({ panel, session, onLogout }) {
         <div className="mb-8 rounded-2xl border border-line bg-card">
           <button
             type="button" aria-expanded={formOpen} onClick={() => setFormOpen(!formOpen)}
-            className="flex w-full cursor-pointer items-center justify-between gap-3 p-5 text-left"
+            className="flex w-full cursor-pointer flex-col items-start gap-1 p-5 text-left sm:flex-row sm:items-center sm:justify-between"
           >
             <span className="font-display text-xl font-extrabold">＋ Publish an event</span>
             <span className="text-sm text-mute">{formOpen ? "Close" : "Add a meet or a drive"}</span>
@@ -281,7 +281,7 @@ export default function Panel({ panel, session, onLogout }) {
         </p>
       )}
       <div className="mb-4 flex items-center justify-between">
-        <span className="text-mute">{visibleRows ? `${visibleRows.length} ${panel.label.toLowerCase()}` : "Loading…"}</span>
+        <span className="text-mute">{visibleRows ? `${visibleRows.length} ${panel.noun}${visibleRows.length === 1 ? "" : "s"}` : "Loading…"}</span>
         <Button small onClick={load}>Refresh</Button>
       </div>
       {error && <p role="alert" className="mb-4 font-bold text-brand">{error}</p>}

@@ -8,7 +8,7 @@ const buttonClass =
 
 export function Section({ id, className = "", children }) {
   return (
-    <section id={id} className={`py-16 md:py-28 ${className}`}>
+    <section id={id} className={`py-12 md:py-28 ${className}`}>
       <div className="mx-auto max-w-6xl px-5">{children}</div>
     </section>
   );
@@ -16,7 +16,7 @@ export function Section({ id, className = "", children }) {
 
 // Section title with an optional small red label above it.
 export const H2 = ({ eyebrow, children }) => (
-  <div className="mb-10 md:mb-14">
+  <div className="mb-7 md:mb-14">
     {eyebrow && <p className="eyebrow mb-4">{eyebrow}</p>}
     <h2 className="font-display text-[clamp(2rem,5.2vw,3.8rem)] leading-[.95] font-extrabold tracking-tight uppercase [font-stretch:115%]">
       {children}

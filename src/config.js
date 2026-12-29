@@ -13,6 +13,6 @@ export const FEATURES = { ticketing: false };
 
 export const ABOUT = [
   { title: "Drives and cruises", text: "Wake up early, meet at the starting point and roll out together. Sunrise runs, long cruises and the odd surprise route." },
-  { title: "Car meets and events", text: "Meets where owners park up, talk shop and meet the rest of the city’s car crowd." },
+  { title: "Car meets and events", text: "Open meets where owners park up, talk shop and meet the rest of the city’s car crowd." },
 ];
 

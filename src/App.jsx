@@ -26,7 +26,7 @@ export default function App() {
 
   return (
     <>
-      <Nav />
+      <Nav name={name} />
       <main>
         <Page notify={notify} name={name} param={param} />
       </main>

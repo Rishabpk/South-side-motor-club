@@ -76,10 +76,12 @@ export default function Hero() {
         <p className="mt-8 max-w-xl text-lg text-fg/90 md:text-xl">
           We bring you the Chennai car culture: early-morning drives, relaxed cruises and car meets with people who love their cars as much as you do.
         </p>
-        <div className="mt-9 flex flex-wrap gap-3">
+        <div className="mt-9 grid grid-cols-2 gap-3 max-[359px]:grid-cols-1 sm:flex sm:flex-wrap">
           <Button as="a" fill href="#events">{FEATURES.ticketing ? "Book an event" : "See events"}</Button>
           <Button as="a" href="#/join">Join the club</Button>
-          <Button as="a" href={INSTAGRAM} target="_blank" rel="noopener" className="hidden sm:inline-flex">Instagram ↗</Button>
+          <span className="hidden sm:contents">
+            <Button as="a" href={INSTAGRAM} target="_blank" rel="noopener">Instagram ↗</Button>
+          </span>
         </div>
       </div>
     </div>

@@ -63,6 +63,7 @@ export default function JoinPage({ notify }) {
   const [phone, setPhone] = useState("");
   const [rides, setRides] = useState([emptyRide()]);
   const [editId, setEditId] = useState("");
+  const [mode, setMode] = useState("new"); // "new" application, or "edit" an existing profile
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [submittedId, setSubmittedId] = useState("");
@@ -207,15 +208,35 @@ export default function JoinPage({ notify }) {
     setBusy(false);
   }
   return (
-    <Section>
-      <div className="mx-auto max-w-4xl">
+    <Section className="!pt-10">
+      <div className="mx-auto max-w-3xl">
         <PageHeader title="Join Southside">
           Southside Motor Club is an exclusive community for luxury, sports, and supercar/superbike owners. Submit your machine(s) below—once approved by our admins, your garage goes live on the site and you’ll be added to our WhatsApp community.
         </PageHeader>
 
-        <form onSubmit={findMember} className="mb-10 rounded-sm border border-line bg-card p-5 sm:p-6">
+        <div className="mb-6 grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1" role="group" aria-label="What would you like to do?">
+          {[["new", "New application"], ["edit", "Edit my profile"]].map(([key, label]) => (
+            <button
+              key={key} type="button" aria-pressed={mode === key}
+              // A loaded profile belongs to "edit": going back to "new" starts with a blank form.
+              onClick={() => {
+                if (key === "new" && editId) {
+                  setEditId(""); setName(""); setPhone(""); setRides([emptyRide()]); setHasPin(false); setSubmittedId(""); setLookupMsg("");
+                }
+                setError("");
+                setMode(key);
+              }}
+              className="cursor-pointer rounded-full px-3 py-2.5 text-sm font-bold transition aria-pressed:bg-fg aria-pressed:text-bg"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {mode === "edit" && (
+        <form onSubmit={findMember} className="mb-8 rounded-2xl border border-line bg-card p-5 sm:p-6">
           <p className="font-display text-lg font-extrabold uppercase [font-stretch:110%]">
-            Already applied or a member adding another car?
+            Update your details or add a vehicle
           </p>
           <p className="mt-1 text-sm text-mute">
             Enter your WhatsApp number and PIN anytime, even months later, to update your details or add more vehicles.
@@ -255,8 +276,11 @@ export default function JoinPage({ notify }) {
           )}
         </form>
 
-        <form onSubmit={submit} className="space-y-8">
-          <div className="rounded-sm border border-line bg-card p-6 sm:p-8">
+        )}
+
+        {(mode === "new" || editId) && (
+        <form onSubmit={submit} className="space-y-6">
+          <div className="rounded-2xl border border-line bg-card p-5 sm:p-8">
             <h2 className="font-display mb-5 text-xl font-extrabold uppercase [font-stretch:110%]">
               Owner Details
             </h2>
@@ -292,7 +316,7 @@ export default function JoinPage({ notify }) {
 
           <div className="space-y-6">
             {rides.map((r, idx) => (
-              <div key={r.key} className="rounded-sm border border-line bg-card p-6 sm:p-8">
+              <div key={r.key} className="rounded-2xl border border-line bg-card p-5 sm:p-8">
                 <div className="mb-5 flex items-center justify-between gap-4">
                   <h2 className="font-display text-xl font-extrabold uppercase [font-stretch:110%]">
                     Vehicle #{idx + 1}
@@ -420,6 +444,7 @@ export default function JoinPage({ notify }) {
             </button>
           </div>
         </form>
+        )}
       </div>
     </Section>
   );

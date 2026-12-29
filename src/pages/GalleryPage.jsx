@@ -10,7 +10,7 @@ function AlbumCard({ album, kind, featured, delay }) {
     <Reveal as="div" delay={delay} className={featured ? "md:col-span-2" : ""}>
       <a
         href={`#/${kind}/${album.id}`}
-        className={`group relative block overflow-hidden rounded-3xl border border-line bg-card transition duration-300 hover:border-brand/70 ${featured ? "aspect-[4/5] sm:aspect-[16/9] lg:aspect-[21/9]" : "aspect-[4/5] sm:aspect-[4/3]"}`}
+        className={`group relative block overflow-hidden rounded-3xl border border-line bg-card transition duration-300 hover:border-brand/70 ${featured ? "aspect-[4/3] sm:aspect-[16/9] lg:aspect-[21/9]" : "aspect-[4/3]"}`}
       >
         <img
           src={sized(album.photos[0], featured ? 1600 : 900)} alt="" loading="lazy"

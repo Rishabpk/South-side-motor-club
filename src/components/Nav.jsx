@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "./ui";
 
-const LINKS = [["#events", "Events"], ["#/garage", "Garage"]];
+const LINKS = [["#events", "Events"], ["#/drives", "Photos"], ["#/garage", "Garage"]];
 
 const Burger = ({ open }) => (
   <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -10,7 +10,8 @@ const Burger = ({ open }) => (
 );
 
 // Sticky bar: see-through over the hero, frosted once you scroll. Collapses to a menu button on phones.
-export default function Nav() {
+export default function Nav({ name }) {
+  const here = (href) => (href === `#/${name}` || (name === "meets" && href === "#/drives") ? "page" : undefined);
   const [open, setOpen] = useState(false);
   const [solid, setSolid] = useState(false);
 
@@ -33,7 +34,7 @@ export default function Nav() {
 
         <nav className="hidden items-center gap-8 font-medium md:flex" aria-label="Main">
           {LINKS.map(([href, text]) => (
-            <a key={href} href={href} className="text-fg/80 transition hover:text-fg">{text}</a>
+            <a key={href} href={href} aria-current={here(href)} className="text-fg/80 transition hover:text-fg aria-[current=page]:text-brand">{text}</a>
           ))}
           <Button as="a" fill small href="#/join">Join Us</Button>
         </nav>
@@ -49,7 +50,9 @@ export default function Nav() {
       {open && (
         <nav className="grid gap-1 border-t border-line px-5 py-4 md:hidden" aria-label="Main">
           {LINKS.map(([href, text]) => (
-            <a key={href} href={href} onClick={close} className="display py-3 text-3xl uppercase">{text}</a>
+            <a key={href} href={href} onClick={close} aria-current={here(href)} className="display flex items-center justify-between border-b border-line py-4 text-2xl uppercase aria-[current=page]:text-brand">
+              {text}<span aria-hidden="true" className="text-mute">→</span>
+            </a>
           ))}
           <Button as="a" fill href="#/join" onClick={close} className="mt-3">Join Us</Button>
         </nav>
