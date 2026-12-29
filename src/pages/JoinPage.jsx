@@ -445,6 +445,12 @@ export default function JoinPage({ notify }) {
           </div>
         </form>
         )}
+
+        <p className="mt-8 rounded-2xl border border-line p-5 text-sm leading-relaxed text-mute">
+          <strong className="text-fg">Your privacy:</strong> Your name, car details and photos appear in our garage once approved. Your WhatsApp
+          number is never shown on the website and is used by club admins to contact you. To have your details removed,{" "}
+          <a href={`https://wa.me/${ADMIN_WHATSAPP}`} target="_blank" rel="noopener" className="font-bold text-fg underline">message the admin on WhatsApp</a>.
+        </p>
       </div>
     </Section>
   );
