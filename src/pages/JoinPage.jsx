@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import PageHeader from "../components/PageHeader";
 import { Button, Field, Section } from "../components/ui";
 import { ADMIN_WHATSAPP } from "../config";
-import { findProfile, hasApi, post } from "../lib/api";
+import { apply, findProfile, hasApi, post } from "../lib/api";
 import { rid, safeColor, safeUrl } from "../lib/format";
 
 const CLOUDINARY_CLOUD = "xizrvwk1";
@@ -66,6 +66,7 @@ export default function JoinPage({ notify }) {
   const [mode, setMode] = useState("new"); // "new" application, or "edit" an existing profile
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [registered, setRegistered] = useState(false); // this number already has a profile
   const [submittedId, setSubmittedId] = useState("");
 
   const [lookupPhone, setLookupPhone] = useState("");
@@ -132,6 +133,7 @@ export default function JoinPage({ notify }) {
   async function submit(e) {
     e.preventDefault();
     setError("");
+    setRegistered(false);
 
     if (phone.replace(/\D/g, "").length < 10) return setError("Please enter your full 10-digit WhatsApp number.");
 
@@ -148,6 +150,11 @@ export default function JoinPage({ notify }) {
 
     setBusy(true);
     try {
+      if (!editId && hasApi && (await apply({ check: true, phone: phone.trim() })) === "exists") {
+        setRegistered(true);
+        setBusy(false);
+        return;
+      }
       const uploadedRides = [];
       for (const r of rides) {
         const imageUrl = r.file ? await uploadPhoto(r.file) : r.image;
@@ -185,7 +192,13 @@ export default function JoinPage({ notify }) {
         });
         ok = Boolean(res);
       } else {
-        ok = await post("apply", [appId, cleanName, cleanPhone, carSummary, "Chennai", modsSummary, photosJson], { pin });
+        const reply = hasApi ? await apply({ row: [appId, cleanName, cleanPhone, carSummary, "Chennai", modsSummary, photosJson], pin }) : "";
+        if (reply === "exists") {
+          setRegistered(true);
+          setBusy(false);
+          return;
+        }
+        ok = reply === "ok";
       }
 
       if (hasApi && !ok) {
@@ -423,6 +436,21 @@ export default function JoinPage({ notify }) {
             <p role="alert" className="font-bold text-brand">
               {error}
             </p>
+          )}
+
+          {registered && (
+            <div role="alert" className="rounded-2xl border border-brand/50 bg-brand/10 p-5">
+              <p className="font-display text-lg font-extrabold uppercase">Already registered</p>
+              <p className="mt-1 mb-4 text-sm text-fg/80">
+                This WhatsApp number already has a profile. Use your PIN to edit it or add another vehicle.
+              </p>
+              <Button
+                type="button" small fill
+                onClick={() => { setLookupPhone(phone.trim()); setRegistered(false); setMode("edit"); window.scrollTo(0, 0); }}
+              >
+                Edit my profile
+              </Button>
+            </div>
           )}
 
           {submittedId && (

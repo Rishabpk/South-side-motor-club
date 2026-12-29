@@ -51,11 +51,12 @@ function doPost(e) {
     return out("ok");
   }
 
+  if (d.type === "apply") return addApplication(d);
+
   var name = PUBLIC_TABS[d.type];
   if (!name || !Array.isArray(d.row)) return out("bad request");
   var sh = SpreadsheetApp.getActive().getSheetByName(name);
   sh.appendRow([new Date()].concat(d.row.slice(0, 8).map(clean)));
-  if (d.type === "apply") savePin(sh, sh.getLastRow(), d.row[0], d.pin);
   return out("ok");
 }
 
@@ -290,6 +291,26 @@ function audit(ss, d, what) {
 }
 
 // ---------- helpers ----------
+// One registration per phone number. `check: true` only asks, so photos aren't uploaded for nothing.
+function addApplication(d) {
+  var phone = last10(d.check ? d.phone : d.row && d.row[2]);
+  if (phone.length !== 10) return out("bad request");
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000); // stops two quick taps creating two rows
+  try {
+    var sh = SpreadsheetApp.getActive().getSheetByName("Applications");
+    var data = sh.getDataRange().getValues();
+    var col = data[0].map(String).indexOf("phone");
+    if (data.slice(1).some(function (r) { return last10(r[col]) === phone; })) return out("exists");
+    if (d.check) return out("ok");
+    sh.appendRow([new Date()].concat(d.row.slice(0, 8).map(clean)));
+    savePin(sh, sh.getLastRow(), d.row[0], d.pin);
+    return out("ok");
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function last10(p) { return String(p || "").replace(/\D/g, "").slice(-10); }
 
 // PINs are stored scrambled. A plain number typed into the sheet by an admin also works.
