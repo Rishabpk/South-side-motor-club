@@ -9,8 +9,9 @@ import GalleryPage from "./pages/GalleryPage";
 import GaragePage from "./pages/GaragePage";
 import Home from "./pages/Home";
 import JoinPage from "./pages/JoinPage";
+import RulesPage from "./pages/RulesPage";
 
-const PAGES = { garage: GaragePage, event: EventPage, join: JoinPage, drives: GalleryPage, meets: GalleryPage };
+const PAGES = { garage: GaragePage, event: EventPage, join: JoinPage, drives: GalleryPage, meets: GalleryPage, rules: RulesPage };
 
 export default function App() {
   const { name, param } = useRoute();

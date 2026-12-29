@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "./ui";
 
-const LINKS = [["#events", "Events"], ["#/drives", "Photos"], ["#/garage", "Garage"]];
+const LINKS = [["#events", "Events"], ["#/drives", "Photos"], ["#/garage", "Garage"], ["#/rules", "Rules & FAQ"]];
 
 const Burger = ({ open }) => (
   <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">

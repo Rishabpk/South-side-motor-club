@@ -1,6 +1,6 @@
 import { INSTAGRAM } from "../config";
 
-const LINKS = [["#events", "Events"], ["#/drives", "Photos"], ["#/garage", "Garage"], ["#/join", "Join Us"]];
+const LINKS = [["#events", "Events"], ["#/drives", "Photos"], ["#/garage", "Garage"], ["#/rules", "Rules & FAQ"], ["#/join", "Join Us"]];
 
 export default function Footer() {
   return (
