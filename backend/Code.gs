@@ -68,7 +68,12 @@ function doGet(e) {
   }
   if (action === "hero") return json({ url: getSetting(ss, "heroVideo") });
   if (action === "gallery") {
-    return json(galleryRows(ss).map(function (r) { return { type: r.type, album: r.album, date: r.date, image: r.image, credits: r.credits || "" }; }));
+    var saved = avatars(ss);
+    return json(galleryRows(ss).map(function (r) {
+      var pics = {};
+      String(r.credits || "").split(" ").forEach(function (n) { if (saved[n]) pics[n] = saved[n]; });
+      return { type: r.type, album: r.album, date: r.date, image: r.image, credits: r.credits || "", avatars: pics };
+    }));
   }
   if (action === "garage") {
     return json(rows(ss.getSheetByName("Garage")).filter(function (r) {
@@ -97,7 +102,16 @@ function admin(d) {
     audit(ss, d, "hero video " + (hero || "reset"));
     return json({ ok: true });
   }
-  if (d.op === "listPhotos") return json({ ok: true, rows: galleryRows(ss) });
+  if (d.op === "listPhotos") return json({ ok: true, rows: galleryRows(ss), avatars: avatars(ss) });
+
+  if (d.op === "setAvatar") {
+    var who = String(d.username || "");
+    var pic = String(d.url || "");
+    if (!/^[a-z0-9._]{1,30}$/.test(who) || pic.indexOf("https://res.cloudinary.com/") !== 0) return json({ error: "bad photos" });
+    setSetting(ss, "avatar:" + who, pic);
+    audit(ss, d, "photo for " + who);
+    return json({ ok: true, avatar: true });
+  }
 
   if (d.op === "addPhotos") {
     var urls = (Array.isArray(d.urls) ? d.urls : []).filter(function (u) { return String(u).indexOf("https://res.cloudinary.com/") === 0; });
@@ -395,6 +409,15 @@ function cleanCredits(v) {
 function galleryRows(ss) {
   var sh = ss.getSheetByName("Gallery");
   return sh ? rows(sh) : [];
+}
+// Photographer pictures saved by an admin, as { username: url }.
+function avatars(ss) {
+  var sh = ss.getSheetByName("Settings");
+  var found = {};
+  if (sh) sh.getDataRange().getValues().forEach(function (r) {
+    if (String(r[0]).indexOf("avatar:") === 0) found[String(r[0]).slice(7)] = String(r[1]);
+  });
+  return found;
 }
 function getSetting(ss, key) {
   var sh = ss.getSheetByName("Settings");
