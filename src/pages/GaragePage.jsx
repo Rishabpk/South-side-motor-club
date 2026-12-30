@@ -30,8 +30,22 @@ function byOwner(rides) {
   return [...members.values()];
 }
 
-function MemberCard({ vehicles, number, featured, onOpen }) {
-  const [picked, setPicked] = useState(0);
+// Every typed word must appear somewhere in the text, ignoring capitals.
+const matches = (text, words) => words.every((w) => text.toLowerCase().includes(w));
+
+// Members whose name or vehicles match the search, keeping their own member number.
+// `start` is the vehicle that matched, so the card opens on its photo.
+function search(members, words) {
+  return members.flatMap((vehicles, i) => {
+    const text = (v) => `${v.owner} ${v.car} ${v.note}`;
+    if (!matches(vehicles.map(text).join(" "), words)) return [];
+    const start = vehicles.findIndex((v) => matches(text(v), words));
+    return [{ vehicles, number: i + 1, start: Math.max(0, start) }];
+  });
+}
+
+function MemberCard({ vehicles, number, start = 0, featured, onOpen }) {
+  const [picked, setPicked] = useState(start);
   const ride = vehicles[picked] ?? vehicles[0];
   const [shape, onLoad] = useShape();
   const big = featured ? FEATURED[shape] : null;
@@ -101,6 +115,12 @@ export default function GaragePage() {
   const [open, setOpen] = useState(null);
   const shots = rides?.filter((r) => r.image) ?? [];
   const members = byOwner(rides ?? []);
+  const [query, setQuery] = useState("");
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const searching = words.length > 0;
+  const results = search(members, words);
+  // The big featured card is only for the full list; search results are all shown the same size.
+  const grid = searching ? results : results.slice(1);
 
   return (
     <Section className="!pt-10">
@@ -131,14 +151,42 @@ export default function GaragePage() {
       )}
       {members.length > 0 && (
         <>
-          <Reveal>
-            <MemberCard vehicles={members[0]} number={1} featured onOpen={(r) => setOpen(shots.indexOf(r))} />
-          </Reveal>
+          <div className="mb-8">
+            <div className="relative md:max-w-md">
+              <input
+                type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search by name or car" aria-label="Search members by name or car" enterKeyHint="search"
+                className="w-full rounded-full border border-line bg-card py-3 pr-12 pl-5 text-base outline-none transition placeholder:text-mute focus:border-brand [&::-webkit-search-cancel-button]:hidden"
+              />
+              {query && (
+                <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="absolute top-1/2 right-2 grid h-9 w-9 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-xl text-mute hover:text-fg">
+                  ×
+                </button>
+              )}
+            </div>
+            <p className="mt-3 text-sm text-mute empty:hidden" role="status">
+              {searching && results.length > 0 ? `${results.length} ${results.length === 1 ? "member" : "members"} found` : ""}
+            </p>
+          </div>
+
+          {searching && results.length === 0 && (
+            <div className="rounded-3xl border border-dashed border-line px-6 py-16 text-center">
+              <p className="display text-2xl uppercase">No match found</p>
+              <p className="mt-3 mb-6 text-mute">Try a member’s name or a car model.</p>
+              <Button small onClick={() => setQuery("")}>Show everyone</Button>
+            </div>
+          )}
+
+          {!searching && (
+            <Reveal>
+              <MemberCard vehicles={members[0]} number={1} featured onOpen={(r) => setOpen(shots.indexOf(r))} />
+            </Reveal>
+          )}
           {/* Columns let each card be as tall as its own photo, with no gaps. */}
-          <div className="mt-6 gap-6 sm:columns-2 lg:columns-3">
-            {members.slice(1).map((vehicles, i) => (
-              <Reveal key={vehicles[0].owner} delay={(i % 3) * 90} className="mb-6 break-inside-avoid">
-                <MemberCard vehicles={vehicles} number={i + 2} onOpen={(r) => setOpen(shots.indexOf(r))} />
+          <div className={`gap-6 sm:columns-2 lg:columns-3 ${searching ? "" : "mt-6"}`}>
+            {grid.map(({ vehicles, number, start }, i) => (
+              <Reveal key={`${number}-${start}`} delay={(i % 3) * 90} className="mb-6 break-inside-avoid">
+                <MemberCard vehicles={vehicles} number={number} start={start} onOpen={(r) => setOpen(shots.indexOf(r))} />
               </Reveal>
             ))}
           </div>
