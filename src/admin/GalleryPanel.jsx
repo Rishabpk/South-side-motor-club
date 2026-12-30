@@ -16,7 +16,7 @@ export default function GalleryPanel({ session, onLogout }) {
   const [done, setDone] = useState("");
 
   const [credits, setCredits] = useState([""]);
-  const [editing, setEditing] = useState(null); // { id, photo, values }; no photo = the whole event
+  const [editing, setEditing] = useState(null); // { id, picked, values }: the photos ticked for crediting
   const formRef = useRef(null);
 
   const call = useCallback(async (body) => {
@@ -91,13 +91,15 @@ export default function GalleryPanel({ session, onLogout }) {
     setError("");
     setDone("");
     try {
-      const r = await call({ op: "setCredits", urls: editing.photo ? [editing.photo] : album.photos, credits: readCredits(editing.values).join(" ") });
+      const r = await call({ op: "setCredits", urls: editing.picked, credits: readCredits(editing.values).join(" ") });
       if (!r.credits) throw new Error("Couldn’t save the credits.");
       setEditing(null);
-      setDone(editing.photo ? "Credits saved for that photo." : `Credits saved for “${album.name}”.`);
+      setDone(`Credits saved for ${photoCount(editing.picked.length)}.`);
       await load();
     } catch (err) { setError(err.message); }
   }
+
+  const toggle = (photo) => setEditing((e) => ({ ...e, picked: e.picked.includes(photo) ? e.picked.filter((x) => x !== photo) : [...e.picked, photo] }));
 
   return (
     <div>
@@ -148,44 +150,50 @@ export default function GalleryPanel({ session, onLogout }) {
               <Button small disabled={Boolean(progress)} onClick={() => { setKind(a.type); setPick(a.id); setCredits([""]); formRef.current.scrollIntoView({ behavior: "smooth" }); }}>
                 ＋ Add photos
               </Button>
-              <Button small onClick={() => {
-                const names = [...new Set(a.photos.flatMap((p) => a.credits[p]))];
-                setEditing({ id: a.id, values: names.length ? names : [""] });
-              }}>Edit credits</Button>
+              <Button small onClick={() => setEditing(editing?.id === a.id ? null : { id: a.id, picked: [], values: [""] })}>
+                {editing?.id === a.id ? "Cancel selecting" : "Select for credits"}
+              </Button>
               <Button small onClick={() => remove(a.photos, `Delete the whole event “${a.name}” and its ${photoCount(a.photos.length)}?`)}>Delete event</Button>
             </span>
           </div>
           {editing?.id === a.id && (
-            <div className="mb-4 rounded-xl border border-line p-4">
-              <CreditFields values={editing.values} onChange={(values) => setEditing({ id: a.id, values })} />
-              <p className="my-3 text-sm text-mute">{editing.photo ? `Saving changes photo ${a.photos.indexOf(editing.photo) + 1} only.` : `Saving replaces the credits on all ${photoCount(a.photos.length)} in this event.`}</p>
-              <div className="flex gap-2">
-                <Button small fill onClick={() => saveCredits(a)}>Save credits</Button>
-                <Button small onClick={() => setEditing(null)}>Cancel</Button>
-              </div>
+            <div className="mb-3 flex flex-wrap items-center gap-3">
+              <p className="font-bold">Tap the photos you want to credit.</p>
+              <Button small onClick={() => setEditing({ ...editing, picked: editing.picked.length === a.photos.length ? [] : a.photos })}>
+                {editing.picked.length === a.photos.length ? "Clear all" : "Select all"}
+              </Button>
             </div>
           )}
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
             {a.photos.map((p, i) => (
               <div key={p} className="relative">
                 <img src={sized(p, 300)} alt="" loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
+                {editing?.id === a.id && (
+                  <button
+                    type="button" aria-pressed={editing.picked.includes(p)} aria-label={`Select photo ${i + 1}`} onClick={() => toggle(p)}
+                    className={`absolute inset-x-0 top-0 aspect-square cursor-pointer rounded-lg ${editing.picked.includes(p) ? "shadow-[0_0_16px_4px] shadow-brand ring-4 ring-brand" : "bg-black/40"}`}
+                  >
+                    {editing.picked.includes(p) && <span className="absolute top-1 left-1 grid h-7 w-7 place-items-center rounded-full bg-brand font-bold text-white">✓</span>}
+                  </button>
+                )}
                 {a.credits[p].length > 0 && <p className="mt-1 truncate text-xs text-mute">{a.credits[p].map((n) => `@${n}`).join(" ")}</p>}
-                <button
+                {editing?.id !== a.id && <button
                   type="button" aria-label={`Delete photo ${i + 1}`} onClick={() => remove([p], "Delete this photo?")}
                   className="absolute top-1 right-1 grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-black/75 text-white hover:bg-brand"
                 >
                   ×
-                </button>
-                <button
-                  type="button" aria-label={`Edit credits for photo ${i + 1}`}
-                  onClick={() => setEditing({ id: a.id, photo: p, values: a.credits[p].length ? a.credits[p] : [""] })}
-                  className={`mt-1 w-full cursor-pointer rounded-lg border py-1 text-xs font-bold hover:border-fg ${editing?.photo === p ? "border-brand" : "border-line"}`}
-                >
-                  Credit
-                </button>
+                </button>}
               </div>
             ))}
           </div>
+          {editing?.id === a.id && editing.picked.length > 0 && (
+            <div className="sticky bottom-3 z-10 mt-4 max-h-[60vh] overflow-y-auto rounded-xl border-2 border-brand bg-card p-4 shadow-2xl">
+              <p className="mb-3 font-bold">{photoCount(editing.picked.length)} selected</p>
+              <CreditFields values={editing.values} onChange={(values) => setEditing({ ...editing, values })} />
+              <p className="my-3 text-sm text-mute">This replaces the credits on the selected photos only. Leave the box empty to remove credits.</p>
+              <Button small fill onClick={() => saveCredits(a)}>Save credits</Button>
+            </div>
+          )}
         </div>
       ))}
     </div>
