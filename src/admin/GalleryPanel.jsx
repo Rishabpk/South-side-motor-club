@@ -17,7 +17,6 @@ export default function GalleryPanel({ session, onLogout }) {
 
   const [credits, setCredits] = useState([""]);
   const [editing, setEditing] = useState(null); // { id, picked, values }: the photos ticked for crediting
-  const [avatars, setAvatars] = useState({});
   const formRef = useRef(null);
 
   const call = useCallback(async (body) => {
@@ -29,11 +28,7 @@ export default function GalleryPanel({ session, onLogout }) {
   }, [session, onLogout]);
 
   const load = useCallback(async () => {
-    try {
-      const r = await call({ op: "listPhotos" });
-      setAlbums(toAlbums(r.rows));
-      setAvatars(r.avatars || {});
-    }
+    try { setAlbums(toAlbums((await call({ op: "listPhotos" })).rows)); }
     catch (err) { setError(err.message); }
   }, [call]);
   useEffect(() => { load(); }, [load]);
@@ -104,20 +99,6 @@ export default function GalleryPanel({ session, onLogout }) {
     } catch (err) { setError(err.message); }
   }
 
-  async function saveAvatar(username, file) {
-    setError("");
-    setDone("");
-    setProgress("Uploading picture…");
-    try {
-      const url = await uploadToCloudinary(await compress(file, 400, 0.85), "image");
-      await call({ op: "setAvatar", username, url });
-      setDone(`Picture saved for @${username}.`);
-      await load();
-    } catch (err) { setError(err.message); }
-    setProgress("");
-  }
-  const photographers = [...new Set((albums ?? []).flatMap((a) => Object.values(a.credits).flat()))];
-
   // Ticking photos fills the boxes with their current credits, until the admin starts typing.
   function pickPhotos(album, picked) {
     const names = [...new Set(picked.flatMap((p) => album.credits[p]))];
@@ -162,33 +143,6 @@ export default function GalleryPanel({ session, onLogout }) {
         {error && <p role="alert" className="mb-4 rounded-xl border border-line bg-card px-4 py-3 font-bold text-brand">{error}</p>}
         {done && <p role="status" className="mb-4 rounded-xl border border-line bg-card px-4 py-3 font-bold text-emerald-400">{done}</p>}
       </div>
-      {photographers.length > 0 && (
-        <div className="mb-5 rounded-2xl border border-line bg-card p-5">
-          <h3 className="font-display text-xl font-extrabold">Photographer pictures</h3>
-          <p className="mt-1 mb-4 text-sm text-mute">Add their Instagram profile photo (a screenshot cropped to the picture works). Once per person.</p>
-          <div className="grid gap-3">
-            {photographers.map((n) => (
-              <div key={n} className="flex items-center gap-3">
-                {avatars[n]
-                  ? <img src={sized(avatars[n], 100)} alt="" className="h-10 w-10 rounded-full object-cover" />
-                  : <span className="grid h-10 w-10 place-items-center rounded-full bg-brand font-bold text-white uppercase">{n.charAt(0)}</span>}
-                <span className="min-w-0 flex-1 truncate font-bold">@{n}</span>
-                <Button as="label" small className={progress ? "pointer-events-none opacity-50" : ""}>
-                  {avatars[n] ? "Change" : "Add picture"}
-                  <input
-                    type="file" accept="image/*" className="sr-only" aria-label={`Picture for ${n}`}
-                    onChange={async (e) => {
-                      const input = e.target;
-                      if (input.files[0]) await saveAvatar(n, input.files[0]);
-                      input.value = "";
-                    }}
-                  />
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
       {!albums && !error && <p className="text-mute">Loading…</p>}
       {albums?.length === 0 && <p className="text-mute">No photos yet.</p>}
       {albums?.map((a) => (

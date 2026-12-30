@@ -27,9 +27,8 @@ export function toAlbums(rows) {
     if (!image) return;
     const [type, name, date] = [String(r.type), String(r.album || ""), String(r.date || "").slice(0, 10)];
     const key = `${type}|${name}|${date}`;
-    if (!albums.has(key)) albums.set(key, { id: hash(key), type, name, date, photos: [], credits: {}, avatars: {} });
+    if (!albums.has(key)) albums.set(key, { id: hash(key), type, name, date, photos: [], credits: {} });
     albums.get(key).photos.push(image);
-    Object.entries(r.avatars || {}).forEach(([n, url]) => { albums.get(key).avatars[n] = safeUrl(url); });
     albums.get(key).credits[image] = String(r.credits || "").split(/\s+/).map(instaName).filter(Boolean);
   });
   return [...albums.values()].sort((a, b) => b.date.localeCompare(a.date));
