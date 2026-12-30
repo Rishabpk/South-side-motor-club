@@ -17,6 +17,7 @@ export default function GalleryPanel({ session, onLogout }) {
 
   const [credits, setCredits] = useState([""]);
   const [editing, setEditing] = useState(null); // { id, picked, values }: the photos ticked for crediting
+  const [avatars, setAvatars] = useState({});
   const formRef = useRef(null);
 
   const call = useCallback(async (body) => {
@@ -28,7 +29,11 @@ export default function GalleryPanel({ session, onLogout }) {
   }, [session, onLogout]);
 
   const load = useCallback(async () => {
-    try { setAlbums(toAlbums((await call({ op: "listPhotos" })).rows)); }
+    try {
+      const r = await call({ op: "listPhotos" });
+      setAlbums(toAlbums(r.rows));
+      setAvatars(r.avatars || {});
+    }
     catch (err) { setError(err.message); }
   }, [call]);
   useEffect(() => { load(); }, [load]);
@@ -99,7 +104,27 @@ export default function GalleryPanel({ session, onLogout }) {
     } catch (err) { setError(err.message); }
   }
 
-  const toggle = (photo) => setEditing((e) => ({ ...e, picked: e.picked.includes(photo) ? e.picked.filter((x) => x !== photo) : [...e.picked, photo] }));
+  async function saveAvatar(username, file) {
+    setError("");
+    setDone("");
+    setProgress("Uploading picture…");
+    try {
+      const url = await uploadToCloudinary(await compress(file, 400, 0.85), "image");
+      await call({ op: "setAvatar", username, url });
+      setDone(`Picture saved for @${username}.`);
+      await load();
+    } catch (err) { setError(err.message); }
+    setProgress("");
+  }
+  const photographers = [...new Set((albums ?? []).flatMap((a) => Object.values(a.credits).flat()))];
+
+  // Ticking photos fills the boxes with their current credits, until the admin starts typing.
+  function pickPhotos(album, picked) {
+    const names = [...new Set(picked.flatMap((p) => album.credits[p]))];
+    setEditing((e) => ({ ...e, picked, values: e.typed ? e.values : names.length ? names : [""] }));
+  }
+  const toggle = (album, photo) =>
+    pickPhotos(album, editing.picked.includes(photo) ? editing.picked.filter((x) => x !== photo) : [...editing.picked, photo]);
 
   return (
     <div>
@@ -137,6 +162,33 @@ export default function GalleryPanel({ session, onLogout }) {
         {error && <p role="alert" className="mb-4 rounded-xl border border-line bg-card px-4 py-3 font-bold text-brand">{error}</p>}
         {done && <p role="status" className="mb-4 rounded-xl border border-line bg-card px-4 py-3 font-bold text-emerald-400">{done}</p>}
       </div>
+      {photographers.length > 0 && (
+        <div className="mb-5 rounded-2xl border border-line bg-card p-5">
+          <h3 className="font-display text-xl font-extrabold">Photographer pictures</h3>
+          <p className="mt-1 mb-4 text-sm text-mute">Add their Instagram profile photo (a screenshot cropped to the picture works). Once per person.</p>
+          <div className="grid gap-3">
+            {photographers.map((n) => (
+              <div key={n} className="flex items-center gap-3">
+                {avatars[n]
+                  ? <img src={sized(avatars[n], 100)} alt="" className="h-10 w-10 rounded-full object-cover" />
+                  : <span className="grid h-10 w-10 place-items-center rounded-full bg-brand font-bold text-white uppercase">{n.charAt(0)}</span>}
+                <span className="min-w-0 flex-1 truncate font-bold">@{n}</span>
+                <Button as="label" small className={progress ? "pointer-events-none opacity-50" : ""}>
+                  {avatars[n] ? "Change" : "Add picture"}
+                  <input
+                    type="file" accept="image/*" className="sr-only" aria-label={`Picture for ${n}`}
+                    onChange={async (e) => {
+                      const input = e.target;
+                      if (input.files[0]) await saveAvatar(n, input.files[0]);
+                      input.value = "";
+                    }}
+                  />
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {!albums && !error && <p className="text-mute">Loading…</p>}
       {albums?.length === 0 && <p className="text-mute">No photos yet.</p>}
       {albums?.map((a) => (
@@ -151,7 +203,7 @@ export default function GalleryPanel({ session, onLogout }) {
                 ＋ Add photos
               </Button>
               <Button small onClick={() => setEditing(editing?.id === a.id ? null : { id: a.id, picked: [], values: [""] })}>
-                {editing?.id === a.id ? "Cancel selecting" : "Select for credits"}
+                {editing?.id === a.id ? "Cancel selecting" : "Add / edit credits"}
               </Button>
               <Button small onClick={() => remove(a.photos, `Delete the whole event “${a.name}” and its ${photoCount(a.photos.length)}?`)}>Delete event</Button>
             </span>
@@ -159,7 +211,7 @@ export default function GalleryPanel({ session, onLogout }) {
           {editing?.id === a.id && (
             <div className="mb-3 flex flex-wrap items-center gap-3">
               <p className="font-bold">Tap the photos you want to credit.</p>
-              <Button small onClick={() => setEditing({ ...editing, picked: editing.picked.length === a.photos.length ? [] : a.photos })}>
+              <Button small onClick={() => pickPhotos(a, editing.picked.length === a.photos.length ? [] : a.photos)}>
                 {editing.picked.length === a.photos.length ? "Clear all" : "Select all"}
               </Button>
             </div>
@@ -170,7 +222,7 @@ export default function GalleryPanel({ session, onLogout }) {
                 <img src={sized(p, 300)} alt="" loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
                 {editing?.id === a.id && (
                   <button
-                    type="button" aria-pressed={editing.picked.includes(p)} aria-label={`Select photo ${i + 1}`} onClick={() => toggle(p)}
+                    type="button" aria-pressed={editing.picked.includes(p)} aria-label={`Select photo ${i + 1}`} onClick={() => toggle(a, p)}
                     className={`absolute inset-x-0 top-0 aspect-square cursor-pointer rounded-lg ${editing.picked.includes(p) ? "shadow-[0_0_16px_4px] shadow-brand ring-4 ring-brand" : "bg-black/40"}`}
                   >
                     {editing.picked.includes(p) && <span className="absolute top-1 left-1 grid h-7 w-7 place-items-center rounded-full bg-brand font-bold text-white">✓</span>}
@@ -189,7 +241,7 @@ export default function GalleryPanel({ session, onLogout }) {
           {editing?.id === a.id && editing.picked.length > 0 && (
             <div className="sticky bottom-3 z-10 mt-4 max-h-[60vh] overflow-y-auto rounded-xl border-2 border-brand bg-card p-4 shadow-2xl">
               <p className="mb-3 font-bold">{photoCount(editing.picked.length)} selected</p>
-              <CreditFields values={editing.values} onChange={(values) => setEditing({ ...editing, values })} />
+              <CreditFields values={editing.values} onChange={(values) => setEditing({ ...editing, values, typed: true })} />
               <p className="my-3 text-sm text-mute">This replaces the credits on the selected photos only. Leave the box empty to remove credits.</p>
               <Button small fill onClick={() => saveCredits(a)}>Save credits</Button>
             </div>

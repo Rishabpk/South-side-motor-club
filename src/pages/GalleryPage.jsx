@@ -59,11 +59,11 @@ function Album({ album, kind }) {
             >
               <img src={sized(photo, 700)} alt="" className="block h-auto w-full transition duration-500 group-hover:scale-105 group-hover:brightness-110" />
             </button>
-            <Credits names={album.credits[photo]} />
+            <Credits names={album.credits[photo]} avatars={album.avatars} />
           </Reveal>
         ))}
       </div>
-      {open !== null && <Lightbox photos={album.photos} index={open} title={album.name} credits={album.photos.map((x) => album.credits[x])} onChange={setOpen} onClose={() => setOpen(null)} />}
+      {open !== null && <Lightbox photos={album.photos} index={open} title={album.name} credits={album.photos.map((x) => album.credits[x])} avatars={album.avatars} onChange={setOpen} onClose={() => setOpen(null)} />}
     </>
   );
 }
