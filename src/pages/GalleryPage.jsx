@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Lightbox from "../components/Lightbox";
 import PageHeader from "../components/PageHeader";
+import Photo from "../components/Photo";
 import { Button, Reveal, Section } from "../components/ui";
 import { useApi } from "../hooks/useApi";
 import { KINDS, photoCount, prettyDate, sized, toAlbums } from "../lib/gallery";
@@ -12,10 +13,7 @@ function AlbumCard({ album, kind, featured, delay }) {
         href={`#/${kind}/${album.id}`}
         className={`group relative block overflow-hidden rounded-3xl border border-line bg-card transition duration-300 hover:border-brand/70 ${featured ? "aspect-[4/3] sm:aspect-[16/9] lg:aspect-[21/9]" : "aspect-[4/3]"}`}
       >
-        <img
-          src={sized(album.photos[0], featured ? 1600 : 900)} alt="" loading="lazy"
-          className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
-        />
+        <Photo src={sized(album.photos[0], featured ? 1600 : 900)} loading="lazy" />
         <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
         {featured && <span className="absolute top-4 left-4 rounded-full bg-brand px-3 py-1 text-xs font-bold tracking-widest text-white uppercase">Latest</span>}
         <span className="absolute inset-x-0 bottom-0 block p-5 text-white md:p-7">
@@ -52,7 +50,7 @@ function Album({ album, kind }) {
               type="button" onClick={() => setOpen(i)} aria-label={`Open photo ${i + 1}`}
               className="group block w-full cursor-zoom-in overflow-hidden rounded-xl bg-card"
             >
-              <img src={sized(photo, 700)} alt="" className="min-h-32 w-full transition duration-500 group-hover:scale-105 group-hover:brightness-110" />
+              <img src={sized(photo, 700)} alt="" className="min-h-32 w-full object-contain transition duration-500 group-hover:scale-105 group-hover:brightness-110" />
             </button>
           </Reveal>
         ))}

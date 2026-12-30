@@ -123,7 +123,7 @@ export default function EventForm({ initial = {}, submitLabel, onSubmit, onCance
       <Wide>
         {image && (
           <div className="mb-3 flex items-center gap-3">
-            <img src={image} alt="" className="h-16 w-28 object-cover" />
+            <img src={image} alt="" className="h-16 w-28 bg-line object-contain" />
             <label className="flex items-center gap-2"><input type="checkbox" name="removePhoto" className="w-auto" /> Remove current photo</label>
           </div>
         )}

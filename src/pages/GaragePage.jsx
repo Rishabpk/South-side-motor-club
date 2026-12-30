@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Lightbox from "../components/Lightbox";
 import PageHeader from "../components/PageHeader";
+import Photo from "../components/Photo";
 import { Button, Reveal, Section } from "../components/ui";
 import { useApi } from "../hooks/useApi";
 import { safeColor, safeUrl } from "../lib/format";
@@ -34,13 +35,10 @@ function MemberCard({ vehicles, number, featured, onOpen }) {
   const ride = vehicles[picked] ?? vehicles[0];
   return (
     <article className={`group flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-card transition duration-300 hover:border-fg/30 ${featured ? "lg:grid lg:grid-cols-[1.7fr_1fr]" : ""}`}>
-      <div className={`relative overflow-hidden bg-bg ${featured ? "aspect-[4/3] lg:aspect-auto lg:min-h-[440px]" : "aspect-[4/3]"}`}>
+      <div className={`relative overflow-hidden bg-bg ${featured ? "aspect-square sm:aspect-[4/3] lg:aspect-auto lg:min-h-[440px]" : "aspect-square"}`}>
         {ride.image ? (
           <button type="button" onClick={() => onOpen(ride)} aria-label={`View photo of ${ride.car}`} className="absolute inset-0 cursor-zoom-in">
-            <img
-              src={sized(ride.image, featured ? 1600 : 900)} alt={ride.car} loading="lazy"
-              className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-            />
+            <Photo src={sized(ride.image, featured ? 1600 : 900)} alt={ride.car} loading="lazy" />
           </button>
         ) : (
           <div className="display grid h-full place-items-center text-2xl text-line">SOUTHSIDE</div>

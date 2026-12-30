@@ -137,7 +137,7 @@ export default function GalleryPanel({ session, onLogout }) {
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
             {a.photos.map((p, i) => (
               <div key={p} className="relative">
-                <img src={sized(p, 300)} alt="" loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
+                <img src={sized(p, 300)} alt="" loading="lazy" className="aspect-square w-full rounded-lg bg-bg object-contain" />
                 <button
                   type="button" aria-label={`Delete photo ${i + 1}`} onClick={() => remove([p], "Delete this photo?")}
                   className="absolute top-1 right-1 grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-black/75 text-white hover:bg-brand"

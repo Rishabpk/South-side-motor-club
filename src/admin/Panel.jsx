@@ -55,7 +55,7 @@ function GarageEditForm({ initial, onSave, onCancel }) {
       <Field label="Modifications" name="note" maxLength="140" defaultValue={initial.note || ""} />
             <div className="sm:col-span-2">
         {safeUrl(initial.image) && (
-          <img src={safeUrl(initial.image)} alt={initial.car || ""} className="mb-3 h-24 w-40 rounded-sm border border-line object-cover" />
+          <img src={safeUrl(initial.image)} alt={initial.car || ""} className="mb-3 h-24 w-40 rounded-sm border border-line bg-bg object-contain" />
         )}
         <Field label="Replace Photo (optional, max 20 MB)" name="photo" type="file" accept="image/*" />
       </div>
@@ -131,7 +131,7 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
           {appVehicles.map((v, i) => (
             <div key={i} className="overflow-hidden border border-line bg-bg">
               {safeUrl(v.image) && (
-                <img src={safeUrl(v.image)} alt={v.car} loading="lazy" className="aspect-video w-full object-cover" />
+                <img src={safeUrl(v.image)} alt={v.car} loading="lazy" className="aspect-video w-full object-contain" />
               )}
               <div className="p-2.5 text-sm">
                 <p className="font-bold">{v.car}</p>
@@ -142,7 +142,7 @@ function Card({ row, panel, onAct, onSave, onRemove }) {
           ))}
         </div>
       ) : (
-        image && <img src={image} alt="" loading="lazy" className="mb-3 aspect-video w-full object-cover" />
+        image && <img src={image} alt="" loading="lazy" className="mb-3 aspect-video w-full bg-bg object-contain" />
       )}
 
       <div className="mb-3 flex items-start justify-between gap-3">

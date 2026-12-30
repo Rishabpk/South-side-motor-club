@@ -401,7 +401,7 @@ export default function JoinPage({ notify }) {
                       <img
                         src={r.preview || r.image}
                         alt={r.car || "Vehicle preview"}
-                        className="mb-3 h-40 w-64 rounded-sm border border-line object-cover"
+                        className="mb-3 h-40 w-64 rounded-sm border border-line bg-bg object-contain"
                       />
                     )}
                     <Field

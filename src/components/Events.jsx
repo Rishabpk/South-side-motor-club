@@ -5,6 +5,7 @@ import { useStored } from "../hooks/useStored";
 import { formatWhen, inr } from "../lib/format";
 import BookingPanel from "./BookingPanel";
 import { Button, H2, PinIcon, Reveal, Section } from "./ui";
+import Photo from "./Photo";
 
 // "Wed, 23 Dec 2026, 12:57 PM" -> { day: "23", mon: "Dec" } for the date badge on the photo.
 const dateChip = (when) => {
@@ -37,9 +38,8 @@ function Media({ event: e, hot, featured }) {
   return (
     <div className={`relative aspect-video overflow-hidden bg-line ${featured ? "lg:aspect-auto lg:min-h-[340px] lg:w-[56%]" : ""}`}>
       {e.image && (
-        <img
-          src={e.image} alt="" loading="lazy" decoding="async" draggable={false}
-          className="h-full w-full object-cover transition duration-700 group-data-[hot=true]:scale-105"
+        <Photo
+          src={e.image} loading="lazy" decoding="async" draggable={false}
           onError={(ev) => { ev.currentTarget.style.display = "none"; }}
         />
       )}
@@ -55,8 +55,6 @@ function Media({ event: e, hot, featured }) {
           className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${hot || !e.image ? "opacity-100" : "opacity-0"}`}
         />
       )}
-      {/* Fades the bottom of the photo into the card so the text below sits cleanly. */}
-      <div className={`pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,var(--card),transparent_45%)] ${featured ? "lg:bg-[linear-gradient(to_right,transparent_55%,var(--card))]" : ""}`} aria-hidden="true" />
       <span className="absolute top-3 left-3 rounded-full bg-brand px-3 py-1 text-xs font-bold tracking-wider text-white uppercase">{e.kind}</span>
       {chip && (
         <span className="absolute top-3 right-3 rounded-xl border border-white/10 bg-black/55 px-3 py-1.5 text-center leading-none backdrop-blur-md">

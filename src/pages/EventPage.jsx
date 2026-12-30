@@ -101,7 +101,7 @@ export default function EventPage({ param }) {
         </div>
 
         {(e.video || e.image) && (
-          <div className="aspect-video overflow-hidden rounded-sm border border-line bg-line">
+          <div className={`overflow-hidden rounded-sm border border-line bg-line ${e.video ? "aspect-video" : ""}`}>
             {e.video ? (
               <video
                 ref={videoRef}
@@ -115,7 +115,7 @@ export default function EventPage({ param }) {
                 className="pointer-events-none h-full w-full object-cover"
               />
             ) : (
-              <img src={e.image} alt={e.title} className="h-full w-full object-cover" />
+              <img src={e.image} alt={e.title} className="max-h-[80vh] w-full object-contain" />
             )}
           </div>
         )}
