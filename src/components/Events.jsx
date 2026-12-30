@@ -5,7 +5,7 @@ import { useStored } from "../hooks/useStored";
 import { formatWhen, inr } from "../lib/format";
 import BookingPanel from "./BookingPanel";
 import { Button, H2, PinIcon, Reveal, Section } from "./ui";
-import Photo from "./Photo";
+import { FEATURED, useShape } from "../lib/shape";
 
 // "Wed, 23 Dec 2026, 12:57 PM" -> { day: "23", mon: "Dec" } for the date badge on the photo.
 const dateChip = (when) => {
@@ -14,7 +14,7 @@ const dateChip = (when) => {
 };
 
 // Photo first. When the card is hovered (desktop) or held down (mobile), the video fades in and plays smoothly.
-function Media({ event: e, hot, featured }) {
+function Media({ event: e, hot, pic, onLoad }) {
   const video = useRef(null);
   const [broken, setBroken] = useState(false);
   const clip = e.video && !broken;
@@ -36,10 +36,11 @@ function Media({ event: e, hot, featured }) {
   }, [hot]);
 
   return (
-    <div className={`relative aspect-video overflow-hidden bg-line ${featured ? "lg:aspect-auto lg:min-h-[340px] lg:w-[56%]" : ""}`}>
+    <div className={`relative overflow-hidden bg-line ${pic} ${e.image ? "" : "aspect-video"}`}>
       {e.image && (
-        <Photo
-          src={e.image} loading="lazy" decoding="async" draggable={false}
+        <img
+          src={e.image} alt="" loading="lazy" decoding="async" draggable={false} onLoad={onLoad}
+          className="block h-auto w-full transition duration-700 group-data-[hot=true]:scale-105"
           onError={(ev) => { ev.currentTarget.style.display = "none"; }}
         />
       )}
@@ -69,6 +70,8 @@ function Media({ event: e, hot, featured }) {
 function EventCard({ event: e, ticketing, onBook, featured }) {
   const [hot, setHot] = useState(false);
   const heldAt = useRef(0);
+  const [shape, onLoad] = useShape();
+  const big = featured ? FEATURED[shape] : null;
 
   const touch = (ev) => ev.pointerType === "touch";
   const press = (ev) => {
@@ -107,10 +110,10 @@ function EventCard({ event: e, ticketing, onBook, featured }) {
         }
       }}
       onContextMenu={(ev) => { if (touch(ev) || heldAt.current) ev.preventDefault(); }}
-      className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-card transition duration-300 select-none [-webkit-touch-callout:none] motion-safe:data-[hot=true]:z-10 motion-safe:data-[hot=true]:scale-[1.03] motion-safe:data-[hot=true]:border-brand/60 motion-safe:data-[hot=true]:shadow-[0_30px_60px_-20px_rgba(0,0,0,.8)] ${featured ? "lg:flex-row" : ""}`}
+      className={`group relative overflow-hidden rounded-2xl border border-line bg-card transition duration-300 select-none [-webkit-touch-callout:none] motion-safe:data-[hot=true]:z-10 motion-safe:data-[hot=true]:scale-[1.03] motion-safe:data-[hot=true]:border-brand/60 motion-safe:data-[hot=true]:shadow-[0_30px_60px_-20px_rgba(0,0,0,.8)] ${big?.card ?? ""}`}
     >
-      <Media event={e} hot={hot} featured={featured} />
-      <div className={`flex flex-1 flex-col gap-2 p-6 ${featured ? "lg:justify-center lg:p-10" : ""}`}>
+      <Media event={e} hot={hot} pic={big?.pic ?? ""} onLoad={onLoad} />
+      <div className={`flex flex-col gap-2 p-6 ${big?.body ?? ""}`}>
         {featured && <p className="eyebrow mb-1">Next up</p>}
         <h3 className={`font-display font-extrabold [font-stretch:110%] ${featured ? "text-3xl md:text-4xl" : "text-2xl"}`}>
           <a href={`#/event/${e.id}`} draggable={false} className="after:absolute after:inset-0">{e.title}</a>
@@ -126,7 +129,7 @@ function EventCard({ event: e, ticketing, onBook, featured }) {
           {e.area && <span className="font-bold text-fg"> · {e.area}</span>}
         </p>
         {route && <p className="text-sm text-mute">{route}</p>}
-        <div className="relative z-10 mt-auto flex items-center justify-between gap-4 pt-4">
+        <div className="relative z-10 flex items-center justify-between gap-4 pt-4">
           <Button as="a" small href={`#/event/${e.id}`}>More info →</Button>
           {ticketing && (
             <span className="flex items-center gap-3">
@@ -174,7 +177,7 @@ export default function Events({ notify }) {
       )}
 
       {events?.length > 0 && (
-        <div className="flex flex-wrap justify-center gap-6">
+        <div className="flex flex-wrap items-start justify-center gap-6">
           {events.map((e, i) => {
             // Widths for 1, 2 and 3 columns. The first event is wider on laptops, and a short last row stays centred.
             const featured = i === 0;

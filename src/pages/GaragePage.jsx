@@ -1,11 +1,11 @@
 import { useState } from "react";
 import Lightbox from "../components/Lightbox";
 import PageHeader from "../components/PageHeader";
-import Photo from "../components/Photo";
 import { Button, Reveal, Section } from "../components/ui";
 import { useApi } from "../hooks/useApi";
 import { safeColor, safeUrl } from "../lib/format";
 import { sized } from "../lib/gallery";
+import { FEATURED, useShape } from "../lib/shape";
 
 const toRides = (rows) =>
   rows.map((r) => ({
@@ -33,12 +33,17 @@ function byOwner(rides) {
 function MemberCard({ vehicles, number, featured, onOpen }) {
   const [picked, setPicked] = useState(0);
   const ride = vehicles[picked] ?? vehicles[0];
+  const [shape, onLoad] = useShape();
+  const big = featured ? FEATURED[shape] : null;
   return (
-    <article className={`group flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-card transition duration-300 hover:border-fg/30 ${featured ? "lg:grid lg:grid-cols-[1.7fr_1fr]" : ""}`}>
-      <div className={`relative overflow-hidden bg-bg ${featured ? "aspect-square sm:aspect-[4/3] lg:aspect-auto lg:min-h-[440px]" : "aspect-square"}`}>
+    <article className={`group overflow-hidden rounded-3xl border border-line bg-card transition duration-300 hover:border-fg/30 ${big?.card ?? ""}`}>
+      <div className={`relative overflow-hidden bg-bg ${big?.pic ?? ""} ${ride.image ? "" : "aspect-video"}`}>
         {ride.image ? (
-          <button type="button" onClick={() => onOpen(ride)} aria-label={`View photo of ${ride.car}`} className="absolute inset-0 cursor-zoom-in">
-            <Photo src={sized(ride.image, featured ? 1600 : 900)} alt={ride.car} loading="lazy" />
+          <button type="button" onClick={() => onOpen(ride)} aria-label={`View photo of ${ride.car}`} className="block w-full cursor-zoom-in">
+            <img
+              key={ride.image} src={sized(ride.image, featured ? 1600 : 900)} alt={ride.car} loading="lazy" onLoad={onLoad}
+              className="block h-auto w-full"
+            />
           </button>
         ) : (
           <div className="display grid h-full place-items-center text-2xl text-line">SOUTHSIDE</div>
@@ -48,7 +53,7 @@ function MemberCard({ vehicles, number, featured, onOpen }) {
         </span>
       </div>
       {/* The stripe takes the car's own paint colour. */}
-      <div className={`flex flex-1 flex-col border-t-4 p-6 ${featured ? "lg:justify-center lg:border-t-0 lg:border-l-4 lg:p-10" : ""}`} style={{ borderColor: ride.color }}>
+      <div className={`flex flex-col border-t-4 p-6 ${big ? `${big.body} ${big.side}` : ""}`} style={{ borderColor: ride.color }}>
         {featured && <p className="eyebrow mb-4">Featured member</p>}
         <h2 className={`font-display leading-none font-extrabold break-words uppercase [font-stretch:115%] ${featured ? "text-3xl md:text-4xl" : "text-2xl"}`}>
           {ride.car}
@@ -61,7 +66,7 @@ function MemberCard({ vehicles, number, featured, onOpen }) {
           </ul>
         )}
         {vehicles.length > 1 && (
-          <div className={`mb-5 ${featured ? "mt-3" : "mt-auto"}`}>
+          <div className="mt-3 mb-5">
             <p className="mb-2 text-[11px] font-bold tracking-[0.2em] text-mute uppercase">{vehicles.length} vehicles · tap to switch</p>
             <div className="flex flex-wrap gap-2">
               {vehicles.map((v, i) => (
@@ -77,7 +82,7 @@ function MemberCard({ vehicles, number, featured, onOpen }) {
             </div>
           </div>
         )}
-        <div className={`flex items-center gap-3 border-t border-line pt-5 ${featured ? "mt-3" : vehicles.length > 1 ? "" : "mt-auto"}`}>
+        <div className={`flex items-center gap-3 border-t border-line pt-5 ${vehicles.length > 1 ? "" : "mt-3"}`}>
           <span className="display grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand/15 text-lg text-brand" aria-hidden="true">
             {ride.owner.charAt(0).toUpperCase()}
           </span>
@@ -124,14 +129,20 @@ export default function GaragePage() {
           <p className="mt-3 text-mute">Apply to join and get your ride featured here.</p>
         </div>
       )}
-      {rides?.length > 0 && (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {members.map((vehicles, i) => (
-            <Reveal key={vehicles[0].owner} delay={(i % 3) * 90} className={i === 0 ? "sm:col-span-2 lg:col-span-3" : ""}>
-              <MemberCard vehicles={vehicles} number={i + 1} featured={i === 0} onOpen={(r) => setOpen(shots.indexOf(r))} />
-            </Reveal>
-          ))}
-        </div>
+      {members.length > 0 && (
+        <>
+          <Reveal>
+            <MemberCard vehicles={members[0]} number={1} featured onOpen={(r) => setOpen(shots.indexOf(r))} />
+          </Reveal>
+          {/* Columns let each card be as tall as its own photo, with no gaps. */}
+          <div className="mt-6 gap-6 sm:columns-2 lg:columns-3">
+            {members.slice(1).map((vehicles, i) => (
+              <Reveal key={vehicles[0].owner} delay={(i % 3) * 90} className="mb-6 break-inside-avoid">
+                <MemberCard vehicles={vehicles} number={i + 2} onOpen={(r) => setOpen(shots.indexOf(r))} />
+              </Reveal>
+            ))}
+          </div>
+        </>
       )}
       {open !== null && shots[open] && (
         <Lightbox photos={shots.map((r) => r.image)} index={open} title={shots[open].car} onChange={setOpen} onClose={() => setOpen(null)} />
