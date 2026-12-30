@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Credits from "../components/Credits";
 import Lightbox from "../components/Lightbox";
 import PageHeader from "../components/PageHeader";
 import { Button, Reveal, Section } from "../components/ui";
@@ -48,6 +49,7 @@ function Album({ album, kind }) {
         <p className="eyebrow mb-4">{prettyDate(album.date)}</p>
         <h1 className="font-display text-[clamp(2.2rem,6.5vw,4.6rem)] leading-[.95] font-extrabold break-words uppercase [font-stretch:118%]">{album.name}</h1>
         <p className="mt-4 text-mute">{photoCount(album.photos.length)} · tap any photo to view it full screen</p>
+        <Credits names={[...new Set(album.photos.flatMap((x) => album.credits[x]))]} className="mt-3" />
       </div>
       <div className="columns-2 gap-3 md:columns-3 md:gap-4">
         {album.photos.map((photo, i) => (
@@ -61,7 +63,7 @@ function Album({ album, kind }) {
           </Reveal>
         ))}
       </div>
-      {open !== null && <Lightbox photos={album.photos} index={open} title={album.name} onChange={setOpen} onClose={() => setOpen(null)} />}
+      {open !== null && <Lightbox photos={album.photos} index={open} title={album.name} credits={album.photos.map((x) => album.credits[x])} onChange={setOpen} onClose={() => setOpen(null)} />}
     </>
   );
 }

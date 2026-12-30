@@ -7,7 +7,7 @@
 //   Garage:       time | car | owner | color | note | approved | image | app (added automatically)
 //   Bookings:     time | code | event | tickets | name | phone | total | paid | checked_in
 //   Settings:     key | value   (made automatically the first time you change the hero video)
-//   Gallery:      time | type | album | date | image   (made automatically with the first photo upload)
+//   Gallery:      time | type | album | date | image | credits (added automatically)   (made automatically with the first photo upload)
 //
 // After pasting this file, use Deploy > Manage deployments > Edit > New version.
 
@@ -68,7 +68,7 @@ function doGet(e) {
   }
   if (action === "hero") return json({ url: getSetting(ss, "heroVideo") });
   if (action === "gallery") {
-    return json(galleryRows(ss).map(function (r) { return { type: r.type, album: r.album, date: r.date, image: r.image }; }));
+    return json(galleryRows(ss).map(function (r) { return { type: r.type, album: r.album, date: r.date, image: r.image, credits: r.credits || "" }; }));
   }
   if (action === "garage") {
     return json(rows(ss.getSheetByName("Garage")).filter(function (r) {
@@ -106,9 +106,26 @@ function admin(d) {
     var gal = ss.getSheetByName("Gallery");
     if (!gal) { gal = ss.insertSheet("Gallery"); gal.appendRow(["time", "type", "album", "date", "image"]); }
     // The leading ' keeps names like "20 Dec" and the date as plain text in the sheet.
-    urls.forEach(function (u) { gal.appendRow([new Date(), d.kind, "'" + album, "'" + d.date, u]); });
+    var col = creditsColumn(gal);
+    urls.forEach(function (u) {
+      gal.appendRow([new Date(), d.kind, "'" + album, "'" + d.date, u]);
+      gal.getRange(gal.getLastRow(), col).setValue(cleanCredits(d.credits));
+    });
     audit(ss, d, urls.length + " photos to " + album);
-    return json({ ok: true });
+    return json({ ok: true, credits: true });
+  }
+
+  if (d.op === "setCredits") {
+    var cSh = ss.getSheetByName("Gallery");
+    if (!cSh || !Array.isArray(d.urls)) return json({ error: "bad photos" });
+    var cCol = creditsColumn(cSh);
+    var cData = cSh.getDataRange().getValues();
+    var cImg = cData[0].indexOf("image");
+    for (var c = 1; c < cData.length; c++) {
+      if (d.urls.indexOf(cData[c][cImg]) > -1) cSh.getRange(c + 1, cCol).setValue(cleanCredits(d.credits));
+    }
+    audit(ss, d, "credits " + cleanCredits(d.credits));
+    return json({ ok: true, credits: true });
   }
 
   if (d.op === "deletePhotos") {
@@ -362,6 +379,18 @@ function findProfile(d, onlyId) {
   } finally {
     lock.releaseLock();
   }
+}
+// Finds the credits column, adding it to older Gallery sheets.
+function creditsColumn(sh) {
+  var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  var col = head.indexOf("credits") + 1;
+  if (!col) { col = head.length + 1; sh.getRange(1, col).setValue("credits"); }
+  return col;
+}
+// Instagram usernames separated by spaces. The leading ' keeps them as plain text.
+function cleanCredits(v) {
+  var names = String(v || "").split(/\s+/).filter(function (n) { return /^[a-z0-9._]{1,30}$/.test(n); });
+  return names.length ? "'" + names.join(" ") : "";
 }
 function galleryRows(ss) {
   var sh = ss.getSheetByName("Gallery");

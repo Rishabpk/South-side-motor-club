@@ -1,10 +1,11 @@
 import { useEffect, useRef } from "react";
 import { sized } from "../lib/gallery";
+import Credits from "./Credits";
 
 const round = "grid h-12 w-12 cursor-pointer place-items-center rounded-full border border-white/25 bg-black/50 text-2xl text-white backdrop-blur transition hover:border-brand hover:bg-brand";
 
 // Full-screen photo viewer: arrows, keyboard and swipe. <dialog> handles Esc and keeps focus inside.
-export default function Lightbox({ photos, index, title, onChange, onClose }) {
+export default function Lightbox({ photos, index, title, credits, onChange, onClose }) {
   const ref = useRef(null);
   const startX = useRef(null);
   const step = (by) => onChange((index + by + photos.length) % photos.length);
@@ -34,6 +35,7 @@ export default function Lightbox({ photos, index, title, onChange, onClose }) {
         <div className="flex min-h-0 flex-1 items-center justify-center px-3">
           <img src={sized(photos[index], 2000)} alt={`${title}, photo ${index + 1}`} className="max-h-full max-w-full object-contain" />
         </div>
+        <Credits names={credits?.[index]} label="Photo by" className="justify-center px-4 pt-3" />
         <div className="flex justify-center gap-4 p-4">
           {photos.length > 1 && (
             <>

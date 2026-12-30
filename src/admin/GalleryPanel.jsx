@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Field, Select } from "../components/ui";
 import { adminCall } from "../lib/api";
 import { photoCount, prettyDate, sized, toAlbums } from "../lib/gallery";
 import { compress } from "../lib/image";
+import CreditFields, { readCredits } from "./CreditFields";
 import { uploadToCloudinary } from "./Panel";
 
 // Photos for the Drives and Meets galleries, grouped by event.
@@ -13,6 +14,10 @@ export default function GalleryPanel({ session, onLogout }) {
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+
+  const [credits, setCredits] = useState([""]);
+  const [editing, setEditing] = useState(null); // { id, photo, values }; no photo = the whole event
+  const formRef = useRef(null);
 
   const call = useCallback(async (body) => {
     const r = await adminCall({ name: session.name, code: session.code, ...body });
@@ -32,7 +37,7 @@ export default function GalleryPanel({ session, onLogout }) {
   const chosen = existing.find((a) => a.id === pick);
 
   // Shrinks and uploads the chosen files, then adds them to one event. Returns true if any were added.
-  async function addPhotos(files, { type, name, date }) {
+  async function addPhotos(files, { type, name, date }, names) {
     setError("");
     setDone("");
     const urls = [];
@@ -45,10 +50,11 @@ export default function GalleryPanel({ session, onLogout }) {
     }
     try {
       if (urls.length) {
-        await call({ op: "addPhotos", kind: type, album: name, date, urls });
+        const r = await call({ op: "addPhotos", kind: type, album: name, date, urls, credits: names.join(" ") });
         added = true;
         setDone(`${photoCount(urls.length)} added to “${name}”.`);
         await load();
+        if (names.length && !r.credits) setError("Photos added, but the credits weren’t saved. Paste the new backend/Code.gs and deploy a new version.");
       }
       if (failed) setError(`Couldn’t upload: ${failed}. Use JPG or PNG photos.`);
     } catch (err) {
@@ -64,9 +70,12 @@ export default function GalleryPanel({ session, onLogout }) {
     const name = chosen ? chosen.name : form.elements.album.value.trim();
     const date = chosen ? chosen.date : form.elements.date.value;
     if (!name) return setError("Give the event a name.");
-    if (await addPhotos([...form.elements.photos.files], { type: kind, name, date })) {
+    let names;
+    try { names = readCredits(credits); } catch (err) { return setError(err.message); }
+    if (await addPhotos([...form.elements.photos.files], { type: kind, name, date }, names)) {
       form.reset();
       setPick("");
+      setCredits([""]);
     }
   }
 
@@ -78,9 +87,21 @@ export default function GalleryPanel({ session, onLogout }) {
     catch (err) { setError(err.message); }
   }
 
+  async function saveCredits(album) {
+    setError("");
+    setDone("");
+    try {
+      const r = await call({ op: "setCredits", urls: editing.photo ? [editing.photo] : album.photos, credits: readCredits(editing.values).join(" ") });
+      if (!r.credits) throw new Error("Couldn’t save the credits.");
+      setEditing(null);
+      setDone(editing.photo ? "Credits saved for that photo." : `Credits saved for “${album.name}”.`);
+      await load();
+    } catch (err) { setError(err.message); }
+  }
+
   return (
     <div>
-      <form onSubmit={submit} className="mb-8 grid gap-4 rounded-2xl border border-line bg-card p-5 sm:grid-cols-2">
+      <form ref={formRef} onSubmit={submit} className="scroll-mt-24 mb-8 grid gap-4 rounded-2xl border border-line bg-card p-5 sm:grid-cols-2">
         <h3 className="font-display text-xl font-extrabold sm:col-span-2">Add event photos</h3>
         <Select label="Gallery" value={kind} onChange={(e) => { setKind(e.target.value); setPick(""); }}>
           <option value="Drive">Drives and cruises</option>
@@ -98,6 +119,10 @@ export default function GalleryPanel({ session, onLogout }) {
         )}
         <div className="sm:col-span-2">
           <Field label="Photos (select as many as you like; the first one becomes the cover)" name="photos" type="file" accept="image/*" multiple required />
+        </div>
+        <div className="sm:col-span-2">
+          <CreditFields values={credits} onChange={setCredits} />
+          <p className="mt-2 text-sm text-mute">These are credited on every photo in this upload. Upload each photographer’s photos separately to credit them individually.</p>
         </div>
         <div className="sm:col-span-2">
           <Button fill type="submit" disabled={Boolean(progress) || !albums}>{progress || "Upload photos"}</Button>
@@ -120,29 +145,43 @@ export default function GalleryPanel({ session, onLogout }) {
               <p className="text-sm text-mute">{a.type} · {prettyDate(a.date)} · {photoCount(a.photos.length)}</p>
             </div>
             <span className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-              <Button as="label" small className={`focus-within:border-fg ${progress ? "pointer-events-none opacity-50" : ""}`}>
+              <Button small disabled={Boolean(progress)} onClick={() => { setKind(a.type); setPick(a.id); setCredits([""]); formRef.current.scrollIntoView({ behavior: "smooth" }); }}>
                 ＋ Add photos
-                <input
-                  type="file" accept="image/*" multiple className="sr-only" disabled={Boolean(progress)} aria-label={`Add photos to ${a.name}`}
-                  onChange={async (e) => {
-                    const input = e.target;
-                    if (input.files.length) await addPhotos([...input.files], a);
-                    input.value = "";
-                  }}
-                />
               </Button>
+              <Button small onClick={() => {
+                const names = [...new Set(a.photos.flatMap((p) => a.credits[p]))];
+                setEditing({ id: a.id, values: names.length ? names : [""] });
+              }}>Edit credits</Button>
               <Button small onClick={() => remove(a.photos, `Delete the whole event “${a.name}” and its ${photoCount(a.photos.length)}?`)}>Delete event</Button>
             </span>
           </div>
+          {editing?.id === a.id && (
+            <div className="mb-4 rounded-xl border border-line p-4">
+              <CreditFields values={editing.values} onChange={(values) => setEditing({ id: a.id, values })} />
+              <p className="my-3 text-sm text-mute">{editing.photo ? `Saving changes photo ${a.photos.indexOf(editing.photo) + 1} only.` : `Saving replaces the credits on all ${photoCount(a.photos.length)} in this event.`}</p>
+              <div className="flex gap-2">
+                <Button small fill onClick={() => saveCredits(a)}>Save credits</Button>
+                <Button small onClick={() => setEditing(null)}>Cancel</Button>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
             {a.photos.map((p, i) => (
               <div key={p} className="relative">
                 <img src={sized(p, 300)} alt="" loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
+                {a.credits[p].length > 0 && <p className="mt-1 truncate text-xs text-mute">{a.credits[p].map((n) => `@${n}`).join(" ")}</p>}
                 <button
                   type="button" aria-label={`Delete photo ${i + 1}`} onClick={() => remove([p], "Delete this photo?")}
                   className="absolute top-1 right-1 grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-black/75 text-white hover:bg-brand"
                 >
                   ×
+                </button>
+                <button
+                  type="button" aria-label={`Edit credits for photo ${i + 1}`}
+                  onClick={() => setEditing({ id: a.id, photo: p, values: a.credits[p].length ? a.credits[p] : [""] })}
+                  className={`mt-1 w-full cursor-pointer rounded-lg border py-1 text-xs font-bold hover:border-fg ${editing?.photo === p ? "border-brand" : "border-line"}`}
+                >
+                  Credit
                 </button>
               </div>
             ))}
