@@ -33,9 +33,11 @@ export default function Lightbox({ photos, index, title, credits, onChange, onCl
           <button type="button" className={round} onClick={() => ref.current.close()} aria-label="Close">×</button>
         </div>
         <div className="flex min-h-0 flex-1 items-center justify-center px-3">
-          <img src={sized(photos[index], 2000)} alt={`${title}, photo ${index + 1}`} className="max-h-full max-w-full object-contain" />
+          <div className="relative w-fit max-w-full">
+            <img src={sized(photos[index], 2000)} alt={`${title}, photo ${index + 1}`} className="max-h-[calc(100dvh-11rem)] max-w-full object-contain" />
+            <Credits names={credits?.[index]} large />
+          </div>
         </div>
-        <Credits names={credits?.[index]} label="Photo by" className="justify-center px-4 pt-3" />
         <div className="flex justify-center gap-4 p-4">
           {photos.length > 1 && (
             <>

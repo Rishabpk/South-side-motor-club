@@ -1,16 +1,27 @@
+import { useState } from "react";
 import { instaUrl } from "../lib/gallery";
 
-// "Photos by @one @two", each opening that Instagram profile. Shows nothing without credits.
-export default function Credits({ names, label = "Photos by", className = "" }) {
+// Instagram doesn't offer profile pictures to websites, so they come through the free unavatar.io service.
+function Avatar({ name, size }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <a
+      href={instaUrl(name)} target="_blank" rel="noopener noreferrer" aria-label={`Photo by @${name} on Instagram`} title={`@${name}`}
+      className={`pointer-events-auto grid shrink-0 place-items-center overflow-hidden rounded-full border-2 border-white bg-brand font-bold text-white uppercase shadow-lg transition hover:scale-110 ${size}`}
+    >
+      {failed
+        ? name.replace(/[._]/g, "").charAt(0) || "@"
+        : <img src={`https://unavatar.io/instagram/${name}?fallback=false`} alt="" loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover" />}
+    </a>
+  );
+}
+
+// Photographers' profile pictures in the bottom-right corner of a photo. The parent needs "relative".
+export default function Credits({ names, large }) {
   if (!names?.length) return null;
   return (
-    <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${className}`}>
-      <span className="opacity-60">{label}</span>
-      {names.map((n) => (
-        <a key={n} href={instaUrl(n)} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-4 hover:text-brand">
-          @{n}
-        </a>
-      ))}
-    </p>
+    <div className="pointer-events-none absolute right-2 bottom-2 flex max-w-[calc(100%-1rem)] flex-wrap justify-end gap-1">
+      {names.map((n) => <Avatar key={n} name={n} size={large ? "h-12 w-12 text-lg" : "h-8 w-8 text-sm"} />)}
+    </div>
   );
 }

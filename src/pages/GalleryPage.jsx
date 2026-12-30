@@ -49,17 +49,17 @@ function Album({ album, kind }) {
         <p className="eyebrow mb-4">{prettyDate(album.date)}</p>
         <h1 className="font-display text-[clamp(2.2rem,6.5vw,4.6rem)] leading-[.95] font-extrabold break-words uppercase [font-stretch:118%]">{album.name}</h1>
         <p className="mt-4 text-mute">{photoCount(album.photos.length)} · tap any photo to view it full screen</p>
-        <Credits names={[...new Set(album.photos.flatMap((x) => album.credits[x]))]} className="mt-3" />
       </div>
       <div className="columns-2 gap-3 md:columns-3 md:gap-4">
         {album.photos.map((photo, i) => (
-          <Reveal key={photo} delay={(i % 3) * 90} className="mb-3 break-inside-avoid md:mb-4">
+          <Reveal key={photo} delay={(i % 3) * 90} className="relative mb-3 break-inside-avoid md:mb-4">
             <button
               type="button" onClick={() => setOpen(i)} aria-label={`Open photo ${i + 1}`}
               className="group block w-full cursor-zoom-in overflow-hidden rounded-xl bg-card"
             >
               <img src={sized(photo, 700)} alt="" className="block h-auto w-full transition duration-500 group-hover:scale-105 group-hover:brightness-110" />
             </button>
+            <Credits names={album.credits[photo]} />
           </Reveal>
         ))}
       </div>
